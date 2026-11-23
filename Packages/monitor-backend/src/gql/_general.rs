@@ -6,6 +6,7 @@ use graphlink_rust::{
 };
 use rust_shared::anyhow::{anyhow, bail, ensure, Context, Error};
 use rust_shared::async_graphql::{self, async_stream, scalar, EmptySubscription, Enum, InputObject, Object, OutputType, Result, Schema, SimpleObject, Subscription, ID};
+use rust_shared::base64::{engine::general_purpose::STANDARD as BASE64, Engine};
 use rust_shared::flume::{Receiver, Sender};
 use rust_shared::hyper::{Method, Request};
 use rust_shared::itertools::Itertools;
@@ -16,7 +17,6 @@ use rust_shared::serde::{Deserialize, Serialize};
 use rust_shared::serde_json::json;
 use rust_shared::tokio_postgres::Client;
 use rust_shared::utils::type_aliases::JSONValue;
-use rust_shared::base64::{engine::general_purpose::STANDARD as BASE64, Engine};
 use rust_shared::{axum, futures, reqwest, tower, tower_http};
 use std::fs::File;
 use std::io::Read;
