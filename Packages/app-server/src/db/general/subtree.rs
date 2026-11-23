@@ -1,8 +1,6 @@
 use deadpool_postgres::{Client, Pool, Transaction};
 use futures_util::{stream, Future, Stream, StreamExt, TryFutureExt, TryStreamExt};
 use graphlink_rust::{start_read_transaction, to_sub_err, AccessorContext, DataAnchor, DataAnchorFor1, FilterInput, GQLError, IndexMapAGQL, QueryFilter, SQLFragment, SubError, VecLenU32};
-use jsonschema::output::BasicOutput;
-use jsonschema::JSONSchema;
 use lazy_static::lazy_static;
 use rust_shared::anyhow::{anyhow, Context, Error};
 use rust_shared::async_graphql::{self, async_stream, scalar, EmptySubscription, InputObject, Object, OutputType, Schema, SimpleObject, Subscription, ID};
