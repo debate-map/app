@@ -4,7 +4,7 @@ use {
 	pyroscope_pprofrs::{pprof_backend, PprofConfig},
 };
 
-use dotenv::dotenv;
+use dotenvy::dotenv;
 use graphlink_rust::{simplify_backtrace_str, DataAnchorFor1, MtxData, MtxDataWithExtraInfo, MtxGlobalMsg, MTX_GLOBAL_MESSAGE_SENDER_AND_RECEIVER};
 use rust_shared::{
 	domains::{get_env, is_prod},

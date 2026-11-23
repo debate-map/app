@@ -16,7 +16,8 @@ use rust_shared::serde::{Deserialize, Serialize};
 use rust_shared::serde_json::json;
 use rust_shared::tokio_postgres::Client;
 use rust_shared::utils::type_aliases::JSONValue;
-use rust_shared::{axum, base64, futures, reqwest, tower, tower_http};
+use rust_shared::base64::{engine::general_purpose::STANDARD as BASE64, Engine};
+use rust_shared::{axum, futures, reqwest, tower, tower_http};
 use std::fs::File;
 use std::io::Read;
 use std::path::Path;
@@ -155,7 +156,7 @@ impl QueryShard_General {
 		}*/
 		let secret = get_or_create_k8s_secret("loki-stack-grafana".o(), "monitoring", None).await?;
 		let password_encoded = secret.data.get("admin-password").ok_or(anyhow!("Field \"admin-password\" missing!"))?.as_str().ok_or(anyhow!("Field \"admin-password\" not a string!"))?;
-		let password_bytes = base64::decode(password_encoded)?;
+		let password_bytes = BASE64.decode(password_encoded)?;
 		//let password_bytes = base64::decode_config(password_encoded, URL_SAFE_NO_PAD)?;
 		let password = String::from_utf8(password_bytes)?;
 		Ok(password.to_owned())
