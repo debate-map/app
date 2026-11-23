@@ -6,7 +6,6 @@ use deadpool_postgres::tokio_postgres::Row;
 use futures_util::{Stream, TryStreamExt};
 use graphlink_rust::{get_db_entries, get_or_create_k8s_secret, get_uri_params, make_reliable, new_uuid_v4_as_b64, new_uuid_v4_as_b64_id, time_since_epoch_ms_i64, to_anyhow, to_sub_err, to_sub_err_in_stream, AccessorContext, DataAnchorFor1, GQLRequestStorage, SubError, UserJWTData};
 use oauth2::basic::BasicClient;
-use oauth2::reqwest::async_http_client;
 use oauth2::TokenResponse;
 use oauth2::{AuthUrl, AuthorizationCode, ClientId, ClientSecret, CsrfToken, PkceCodeChallenge, RedirectUrl, RevocationUrl, Scope, StandardRevocableToken, TokenUrl};
 use rust_shared::anyhow::{anyhow, Context, Error};
