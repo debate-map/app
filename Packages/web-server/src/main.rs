@@ -24,8 +24,8 @@ use globset::GlobBuilder;
 use http::HeaderMap;
 use rust_shared::anyhow::Error;
 use static_web_server::{
-	settings::{Advanced, Headers},
 	Settings,
+	settings::{Advanced, Headers},
 };
 use std::path::PathBuf;
 //use include_dir::{include_dir, Dir};

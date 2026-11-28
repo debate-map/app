@@ -4,7 +4,7 @@ use std::time::Instant;
 use cached_expand::cached_expand_impl;
 use proc_macro2::TokenStream;
 use quote::quote;
-use syn::{parse_macro_input, DeriveInput};
+use syn::{DeriveInput, parse_macro_input};
 use wrap_agql_schema_build::{wrap_agql_schema_build_impl, wrap_agql_schema_type_impl};
 use wrap_async_graphql::wrap_async_graphql_impl;
 use wrap_serde_macros::wrap_serde_macros_impl;
