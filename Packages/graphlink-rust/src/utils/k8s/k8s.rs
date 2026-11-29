@@ -194,7 +194,7 @@ pub async fn exec_command_in_another_pod(pod_namespace: &str, pod_name: &str, co
 	let mut res_as_str = String::new();
 	let mut response_remaining = response;
 	loop {
-		let (next_item, rest_of_response) = response_remaining.into_future().await;
+		let (next_item, rest_of_response) = StreamExt::into_future(response_remaining).await;
 		response_remaining = rest_of_response;
 		match next_item {
 			Some(Ok(item)) => {

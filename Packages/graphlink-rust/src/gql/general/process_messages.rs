@@ -91,7 +91,7 @@ pub struct NewProcessMessagesInput {
 pub struct SubscriptionShard_ProcessMessages;
 #[Subscription]
 impl SubscriptionShard_ProcessMessages {
-	async fn newProcessMessages<'a>(&self, gql_ctx: &'a async_graphql::Context<'a>, input: NewProcessMessagesInput) -> impl Stream<Item = Result<ListChange_ProcessMessages, SubError>> + 'a {
+	async fn newProcessMessages<'a>(&self, gql_ctx: &'a async_graphql::Context<'a>, input: NewProcessMessagesInput) -> impl Stream<Item = Result<ListChange_ProcessMessages, SubError>> + 'a + use<'a> {
 		let app_state = get_app_state_from_gql_ctx(gql_ctx).clone();
 		//let jwt_data = try_get_user_jwt_data_from_gql_ctx(gql_ctx).await.unwrap_or_else(|_| None);
 		let mut process_message_receiver = app_state.channel_for_process_messages__sender_base.subscribe();
