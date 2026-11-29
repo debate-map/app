@@ -2,7 +2,7 @@
 name = "automod_plus"
 version = "0.0.1"
 description = "Pull in every source file in a directory as a module. (with new features, like recursion into subdirectories)"
-edition = "2021"
+edition = "2024"
 
 [lib]
 proc-macro = true
