@@ -385,7 +385,7 @@ pub struct SubscriptionShard_General;
 #[Subscription]
 impl SubscriptionShard_General {
 	#[graphql(name = "_ping")]
-	async fn _ping(&self, _ctx: &async_graphql::Context<'_>) -> impl Stream<Item = PingResult> {
+	async fn _ping(&self, _ctx: &async_graphql::Context<'_>) -> impl Stream<Item = PingResult> + use<> {
 		let pong = "pong".to_owned();
 		// create the listed file in the app-server pod (eg. using Lens), if you've made an update that you need all clients to refresh for
 		let refreshPage = Path::new("./refreshPageForAllUsers_enabled").exists();
@@ -393,7 +393,7 @@ impl SubscriptionShard_General {
 		stream::once(async move { PingResult { pong, refreshPage } })
 	}
 
-	async fn logEntries<'a>(&self, ctx: &'a async_graphql::Context<'_>, admin_key: String) -> impl Stream<Item = Result<Vec<LogEntry>, SubError>> + 'a {
+	async fn logEntries<'a>(&self, ctx: &'a async_graphql::Context<'_>, admin_key: String) -> impl Stream<Item = Result<Vec<LogEntry>, SubError>> + 'a + use<'a> {
 		let msg_sender = ctx.data::<ABSender<GeneralMessage>>().unwrap();
 		let mut msg_receiver = msg_sender.new_receiver();
 		// msg_receiver.len() includes entries from before its creation, so set the messages_processed variable appropriately
@@ -454,7 +454,7 @@ impl SubscriptionShard_General {
 		result*/
 	}
 
-	async fn migrateLogEntries<'a>(&self, ctx: &'a async_graphql::Context<'_>, admin_key: String) -> impl Stream<Item = Result<MigrationLogEntry, SubError>> + 'a {
+	async fn migrateLogEntries<'a>(&self, ctx: &'a async_graphql::Context<'_>, admin_key: String) -> impl Stream<Item = Result<MigrationLogEntry, SubError>> + 'a + use<'a> {
 		let msg_sender = ctx.data::<ABSender<GeneralMessage>>().unwrap();
 		let mut msg_receiver = msg_sender.new_receiver();
 
@@ -482,7 +482,7 @@ impl SubscriptionShard_General {
 		base_stream
 	}
 
-	async fn testingLogEntries<'a>(&self, ctx: &'a async_graphql::Context<'_>, admin_key: String) -> impl Stream<Item = Result<TestingLogEntry, SubError>> + 'a {
+	async fn testingLogEntries<'a>(&self, ctx: &'a async_graphql::Context<'_>, admin_key: String) -> impl Stream<Item = Result<TestingLogEntry, SubError>> + 'a + use<'a> {
 		let msg_sender = ctx.data::<ABSender<GeneralMessage>>().unwrap();
 		let mut msg_receiver = msg_sender.new_receiver();
 
