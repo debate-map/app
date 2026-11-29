@@ -85,10 +85,10 @@ gql_set_impl!(Map);
 
 #[derive(Default)] pub struct SubscriptionShard_Map;
 #[Subscription] impl SubscriptionShard_Map {
-	async fn maps<'a>(&self, ctx: &'a Context<'_>, filter: Option<FilterInput>, cached_entry_hashes: Option<std::collections::HashMap<String, String>>) -> impl Stream<Item = Result<GQLSet_Map, SubError>> + 'a {
+	async fn maps<'a>(&self, ctx: &'a Context<'_>, filter: Option<FilterInput>, cached_entry_hashes: Option<std::collections::HashMap<String, String>>) -> impl Stream<Item = Result<GQLSet_Map, SubError>> + 'a + use<'a> {
 		handle_generic_gql_collection_subscription::<Map, GQLSet_Map>(ctx, "maps", filter, cached_entry_hashes, None).await
 	}
-	async fn map<'a>(&self, ctx: &'a Context<'_>, id: String) -> impl Stream<Item = Result<Option<Map>, SubError>> + 'a {
+	async fn map<'a>(&self, ctx: &'a Context<'_>, id: String) -> impl Stream<Item = Result<Option<Map>, SubError>> + 'a + use<'a> {
 		handle_generic_gql_doc_subscription::<Map>(ctx, "maps", id).await
 	}
 }

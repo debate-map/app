@@ -69,10 +69,10 @@ gql_set_impl!(Share);
 
 #[derive(Default)] pub struct SubscriptionShard_Share;
 #[Subscription] impl SubscriptionShard_Share {
-	async fn shares<'a>(&self, ctx: &'a Context<'_>, filter: Option<FilterInput>, cached_entry_hashes: Option<std::collections::HashMap<String, String>>) -> impl Stream<Item = Result<GQLSet_Share, SubError>> + 'a {
+	async fn shares<'a>(&self, ctx: &'a Context<'_>, filter: Option<FilterInput>, cached_entry_hashes: Option<std::collections::HashMap<String, String>>) -> impl Stream<Item = Result<GQLSet_Share, SubError>> + 'a + use<'a> {
 		handle_generic_gql_collection_subscription::<Share, GQLSet_Share>(ctx, "shares", filter, cached_entry_hashes, None).await
 	}
-	async fn share<'a>(&self, ctx: &'a Context<'_>, id: String) -> impl Stream<Item = Result<Option<Share>, SubError>> + 'a {
+	async fn share<'a>(&self, ctx: &'a Context<'_>, id: String) -> impl Stream<Item = Result<Option<Share>, SubError>> + 'a + use<'a> {
 		handle_generic_gql_doc_subscription::<Share>(ctx, "shares", id).await
 	}
 }

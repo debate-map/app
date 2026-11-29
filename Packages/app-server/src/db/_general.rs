@@ -109,7 +109,7 @@ struct PingResult {
 	/// This endpoint serves two purposes:
 	/// * Keeps cloudflare from terminating the websocket for inactivity, in cases where >100s pass without data changing or the user navigating anywhere.
 	/// * Keeps the frontend from closing the websocket, in cases where the client is not watching any data. (eg. on homepage when not signed-in)
-	async fn linkPreserver(&self, _ctx: &async_graphql::Context<'_>, input: LinkPreserverInput) -> impl Stream<Item = Result<LinkPreserverResult, SubError>> {
+	async fn linkPreserver(&self, _ctx: &async_graphql::Context<'_>, input: LinkPreserverInput) -> impl Stream<Item = Result<LinkPreserverResult, SubError>> + use<> {
 		let base_stream = async_stream::stream! {
 			let LinkPreserverInput { updateInterval } = input;
 			if updateInterval < 10000 { Err(SubError::new(format!("Update-interval cannot be lower than 10000ms.")))?; }
@@ -134,7 +134,7 @@ struct PingResult {
 
 	// for testing (eg. in gql-playground) [temporarily also used by frontend as a websocket keep-alive -- inferior to above since doesn't work in the no-data-watched case]
 	#[graphql(name = "_ping")]
-	async fn _ping(&self, _ctx: &async_graphql::Context<'_>) -> impl Stream<Item = PingResult> {
+	async fn _ping(&self, _ctx: &async_graphql::Context<'_>) -> impl Stream<Item = PingResult> + use<> {
 		let pong = "pong".to_owned();
 		stream::once(async move { PingResult {
 			pong,
@@ -143,7 +143,7 @@ struct PingResult {
 
 	// for debugging only, so hide from gql api introspection
 	#[graphql(visible = false)]
-	async fn checkUser<'a>(&self, ctx: &'a async_graphql::Context<'a>) -> impl Stream<Item = Result<CheckUserResult, SubError>> + 'a {
+	async fn checkUser<'a>(&self, ctx: &'a async_graphql::Context<'a>) -> impl Stream<Item = Result<CheckUserResult, SubError>> + 'a + use<'a> {
 		let base_stream = async_stream::stream! {
 			let jwt_data = get_user_jwt_data_from_gql_ctx(ctx).await.map_err(to_sub_err)?;
 			yield Ok(CheckUserResult { userID: jwt_data.id });

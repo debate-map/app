@@ -123,10 +123,10 @@ gql_set_impl!(NodeRevision);
 
 #[derive(Default)] pub struct SubscriptionShard_NodeRevision;
 #[Subscription] impl SubscriptionShard_NodeRevision {
-	async fn nodeRevisions<'a>(&self, ctx: &'a Context<'_>, filter: Option<FilterInput>, cached_entry_hashes: Option<std::collections::HashMap<String, String>>) -> impl Stream<Item = Result<GQLSet_NodeRevision, SubError>> + 'a {
+	async fn nodeRevisions<'a>(&self, ctx: &'a Context<'_>, filter: Option<FilterInput>, cached_entry_hashes: Option<std::collections::HashMap<String, String>>) -> impl Stream<Item = Result<GQLSet_NodeRevision, SubError>> + 'a + use<'a> {
 		handle_generic_gql_collection_subscription::<NodeRevision, GQLSet_NodeRevision>(ctx, "nodeRevisions", filter, cached_entry_hashes, None).await
 	}
-	async fn nodeRevision<'a>(&self, ctx: &'a Context<'_>, id: String) -> impl Stream<Item = Result<Option<NodeRevision>, SubError>> + 'a {
+	async fn nodeRevision<'a>(&self, ctx: &'a Context<'_>, id: String) -> impl Stream<Item = Result<Option<NodeRevision>, SubError>> + 'a + use<'a> {
 		handle_generic_gql_doc_subscription::<NodeRevision>(ctx, "nodeRevisions", id).await
 	}
 }

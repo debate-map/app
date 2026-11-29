@@ -56,10 +56,10 @@ gql_set_impl!(Notification);
 
 #[derive(Default)] pub struct SubscriptionShard_Notification;
 #[Subscription] impl SubscriptionShard_Notification {
-	async fn notifications<'a>(&self, ctx: &'a Context<'_>, filter: Option<FilterInput>, cached_entry_hashes: Option<std::collections::HashMap<String, String>>) -> impl Stream<Item = Result<GQLSet_Notification, SubError>> + 'a {
+	async fn notifications<'a>(&self, ctx: &'a Context<'_>, filter: Option<FilterInput>, cached_entry_hashes: Option<std::collections::HashMap<String, String>>) -> impl Stream<Item = Result<GQLSet_Notification, SubError>> + 'a + use<'a> {
 		handle_generic_gql_collection_subscription::<Notification, GQLSet_Notification>(ctx, "notifications", filter, cached_entry_hashes, None).await
 	}
-	async fn notification<'a>(&self, ctx: &'a Context<'_>, id: String) -> impl Stream<Item = Result<Option<Notification>, SubError>> + 'a {
+	async fn notification<'a>(&self, ctx: &'a Context<'_>, id: String) -> impl Stream<Item = Result<Option<Notification>, SubError>> + 'a + use<'a> {
 		handle_generic_gql_doc_subscription::<Notification>(ctx, "notifications", id).await
 	}
 }

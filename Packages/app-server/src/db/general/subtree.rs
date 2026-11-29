@@ -192,7 +192,7 @@ impl QueryShard_General_Subtree {
 
 #[derive(Default)] pub struct SubscriptionShared_General_Subtree;
 #[Subscription] impl SubscriptionShared_General_Subtree {
-	async fn delete_subtree<'a>(&self, gql_ctx: &'a async_graphql::Context<'a>, input: DeleteSubtreeInput) -> impl Stream<Item = Result<DeleteSubtreeResult, SubError>> + 'a {
+	async fn delete_subtree<'a>(&self, gql_ctx: &'a async_graphql::Context<'a>, input: DeleteSubtreeInput) -> impl Stream<Item = Result<DeleteSubtreeResult, SubError>> + 'a + use<'a> {
 		async_stream::stream! {
 			let mut anchor = DataAnchorFor1::empty(); // holds pg-client
 			let ctx = AccessorContext::new_write_advanced(&mut anchor, gql_ctx, false, Some(false)).await.map_err(to_sub_err)?;

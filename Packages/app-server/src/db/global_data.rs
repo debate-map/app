@@ -39,10 +39,10 @@ gql_set_impl!(GlobalData);
 
 #[derive(Default)] pub struct SubscriptionShard_GlobalData;
 #[Subscription] impl SubscriptionShard_GlobalData {
-	async fn globalData<'a>(&self, ctx: &'a Context<'_>, filter: Option<FilterInput>, cached_entry_hashes: Option<std::collections::HashMap<String, String>>) -> impl Stream<Item = Result<GQLSet_GlobalData, SubError>> + 'a {
+	async fn globalData<'a>(&self, ctx: &'a Context<'_>, filter: Option<FilterInput>, cached_entry_hashes: Option<std::collections::HashMap<String, String>>) -> impl Stream<Item = Result<GQLSet_GlobalData, SubError>> + 'a + use<'a> {
 		handle_generic_gql_collection_subscription::<GlobalData, GQLSet_GlobalData>(ctx, "globalData", filter, cached_entry_hashes, None).await
 	}
-	async fn globalDatum<'a>(&self, ctx: &'a Context<'_>, id: String) -> impl Stream<Item = Result<Option<GlobalData>, SubError>> + 'a {
+	async fn globalDatum<'a>(&self, ctx: &'a Context<'_>, id: String) -> impl Stream<Item = Result<Option<GlobalData>, SubError>> + 'a + use<'a> {
 		handle_generic_gql_doc_subscription::<GlobalData>(ctx, "globalData", id).await
 	}
 }

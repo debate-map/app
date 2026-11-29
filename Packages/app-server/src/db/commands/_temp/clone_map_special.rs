@@ -37,7 +37,7 @@ wrap_slow_macros! {
 pub struct SubscriptionShard_CloneMapSpecial;
 #[Subscription]
 impl SubscriptionShard_CloneMapSpecial {
-	async fn clone_map_special<'a>(&self, gql_ctx: &'a async_graphql::Context<'a>, input: CloneMapSpecialInput, only_validate: Option<bool>) -> impl Stream<Item = Result<CloneMapSpecialResult, SubError>> + 'a {
+	async fn clone_map_special<'a>(&self, gql_ctx: &'a async_graphql::Context<'a>, input: CloneMapSpecialInput, only_validate: Option<bool>) -> impl Stream<Item = Result<CloneMapSpecialResult, SubError>> + 'a + use<'a> {
 		let base_stream = async_stream::stream! {
 			let mut anchor = DataAnchorFor1::empty(); // holds pg-client
 			let ctx = AccessorContext::new_write_advanced(&mut anchor, gql_ctx, false, Some(false)).await.map_err(to_sub_err)?;

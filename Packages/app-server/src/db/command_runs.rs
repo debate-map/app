@@ -76,10 +76,10 @@ gql_set_impl!(CommandRun);
 
 #[derive(Default)] pub struct SubscriptionShard_CommandRun;
 #[Subscription] impl SubscriptionShard_CommandRun {
-	async fn commandRuns<'a>(&self, ctx: &'a Context<'_>, filter: Option<FilterInput>, cached_entry_hashes: Option<std::collections::HashMap<String, String>>) -> impl Stream<Item = Result<GQLSet_CommandRun, SubError>> + 'a {
+	async fn commandRuns<'a>(&self, ctx: &'a Context<'_>, filter: Option<FilterInput>, cached_entry_hashes: Option<std::collections::HashMap<String, String>>) -> impl Stream<Item = Result<GQLSet_CommandRun, SubError>> + 'a + use<'a> {
 		handle_generic_gql_collection_subscription::<CommandRun, GQLSet_CommandRun>(ctx, "commandRuns", filter, cached_entry_hashes, None).await
 	}
-	async fn commandRun<'a>(&self, ctx: &'a Context<'_>, id: String) -> impl Stream<Item = Result<Option<CommandRun>, SubError>> + 'a {
+	async fn commandRun<'a>(&self, ctx: &'a Context<'_>, id: String) -> impl Stream<Item = Result<Option<CommandRun>, SubError>> + 'a + use<'a> {
 		handle_generic_gql_doc_subscription::<CommandRun>(ctx, "commandRuns", id).await
 	}
 }

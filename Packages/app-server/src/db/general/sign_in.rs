@@ -116,7 +116,7 @@ impl SignInStartResult {
 	/// * `provider` - The authentication flow/website/sign-in-service that will be used. [string, options: "google", "dev"]
 	/// * `jwtDuration` - How long until the generated JWT should expire, in seconds. [i64]
 	/// * `preferredUsername` - Used by the "dev" provider as part of the constructed user-data. [string]
-	async fn signInStart<'a>(&self, gql_ctx: &'a async_graphql::Context<'a>, input: SignInStartInput) -> impl Stream<Item = Result<SignInStartResult, SubError>> + 'a {
+	async fn signInStart<'a>(&self, gql_ctx: &'a async_graphql::Context<'a>, input: SignInStartInput) -> impl Stream<Item = Result<SignInStartResult, SubError>> + 'a + use<'a> {
 		let SignInStartInput { provider, jwtDuration, jwtReadOnly, preferredUsername } = input;
 		let jwtReadOnly = jwtReadOnly.unwrap_or(false);
 
@@ -275,7 +275,7 @@ impl SignInStartResult {
 	}
 
 	/// Attaches the provided sign-in data (`jwt`) to the current websocket connection, authenticating subsequent requests sent over it.
-	async fn signInAttach<'a>(&self, ctx: &'a async_graphql::Context<'a>, input: SignInAttachInput) -> impl Stream<Item = Result<SignInAttachResult, SubError>> + 'a {
+	async fn signInAttach<'a>(&self, ctx: &'a async_graphql::Context<'a>, input: SignInAttachInput) -> impl Stream<Item = Result<SignInAttachResult, SubError>> + 'a + use<'a> {
 		let jwt_storage_arc = {
 			let request_storage = ctx.data::<GQLRequestStorage>().unwrap();
 			let jwt_storage_arc = &request_storage.jwt;

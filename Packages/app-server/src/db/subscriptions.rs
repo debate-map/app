@@ -73,7 +73,7 @@ impl QueryShard_Subscription {
 pub struct SubscriptionShard_Subscription;
 #[Subscription]
 impl SubscriptionShard_Subscription {
-	async fn subscriptions<'a>(&self, ctx: &'a Context<'_>, filter: Option<FilterInput>, cached_entry_hashes: Option<std::collections::HashMap<String, String>>) -> impl Stream<Item = Result<GQLSet_Subscription, SubError>> + 'a {
+	async fn subscriptions<'a>(&self, ctx: &'a Context<'_>, filter: Option<FilterInput>, cached_entry_hashes: Option<std::collections::HashMap<String, String>>) -> impl Stream<Item = Result<GQLSet_Subscription, SubError>> + 'a + use<'a> {
 		handle_generic_gql_collection_subscription::<Subscription, GQLSet_Subscription>(
 			ctx,
 			"subscriptions",
@@ -96,7 +96,7 @@ impl SubscriptionShard_Subscription {
 		)
 		.await
 	}
-	async fn subscription<'a>(&self, ctx: &'a Context<'_>, id: String) -> impl Stream<Item = Result<Option<Subscription>, SubError>> + 'a {
+	async fn subscription<'a>(&self, ctx: &'a Context<'_>, id: String) -> impl Stream<Item = Result<Option<Subscription>, SubError>> + 'a + use<'a> {
 		handle_generic_gql_doc_subscription::<Subscription>(ctx, "subscriptions", id).await
 	}
 }

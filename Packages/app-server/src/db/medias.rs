@@ -73,10 +73,10 @@ gql_set_impl!(Media);
 
 #[derive(Default)] pub struct SubscriptionShard_Media;
 #[Subscription] impl SubscriptionShard_Media {
-	async fn medias<'a>(&self, ctx: &'a Context<'_>, filter: Option<FilterInput>, cached_entry_hashes: Option<std::collections::HashMap<String, String>>) -> impl Stream<Item = Result<GQLSet_Media, SubError>> + 'a {
+	async fn medias<'a>(&self, ctx: &'a Context<'_>, filter: Option<FilterInput>, cached_entry_hashes: Option<std::collections::HashMap<String, String>>) -> impl Stream<Item = Result<GQLSet_Media, SubError>> + 'a + use<'a> {
 		handle_generic_gql_collection_subscription::<Media, GQLSet_Media>(ctx, "medias", filter, cached_entry_hashes, None).await
 	}
-	async fn media<'a>(&self, ctx: &'a Context<'_>, id: String) -> impl Stream<Item = Result<Option<Media>, SubError>> + 'a {
+	async fn media<'a>(&self, ctx: &'a Context<'_>, id: String) -> impl Stream<Item = Result<Option<Media>, SubError>> + 'a + use<'a> {
 		handle_generic_gql_doc_subscription::<Media>(ctx, "medias", id).await
 	}
 }

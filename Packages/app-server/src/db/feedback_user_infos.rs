@@ -38,11 +38,11 @@ gql_set_impl!(UserInfo);
 #[derive(Default)] pub struct SubscriptionShard_UserInfo;
 #[Subscription] impl SubscriptionShard_UserInfo {
 	#[graphql(name = "feedback_userInfos")]
-	async fn feedback_userInfos<'a>(&self, ctx: &'a Context<'_>, filter: Option<FilterInput>, cached_entry_hashes: Option<std::collections::HashMap<String, String>>) -> impl Stream<Item = Result<GQLSet_UserInfo, SubError>> + 'a {
+	async fn feedback_userInfos<'a>(&self, ctx: &'a Context<'_>, filter: Option<FilterInput>, cached_entry_hashes: Option<std::collections::HashMap<String, String>>) -> impl Stream<Item = Result<GQLSet_UserInfo, SubError>> + 'a + use<'a> {
 		handle_generic_gql_collection_subscription::<UserInfo, GQLSet_UserInfo>(ctx, "feedback_userInfos", filter, cached_entry_hashes, None).await
 	}
 	#[graphql(name = "feedback_userInfo")]
-	async fn feedback_userInfo<'a>(&self, ctx: &'a Context<'_>, id: String) -> impl Stream<Item = Result<Option<UserInfo>, SubError>> + 'a {
+	async fn feedback_userInfo<'a>(&self, ctx: &'a Context<'_>, id: String) -> impl Stream<Item = Result<Option<UserInfo>, SubError>> + 'a + use<'a> {
 		handle_generic_gql_doc_subscription::<UserInfo>(ctx, "feedback_userInfos", id).await
 	}
 }

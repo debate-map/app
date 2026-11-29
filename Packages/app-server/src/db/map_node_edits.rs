@@ -51,10 +51,10 @@ gql_set_impl!(MapNodeEdit);
 
 #[derive(Default)] pub struct SubscriptionShard_NodeEdit;
 #[Subscription] impl SubscriptionShard_NodeEdit {
-	async fn mapNodeEdits<'a>(&self, ctx: &'a Context<'_>, filter: Option<FilterInput>, cached_entry_hashes: Option<std::collections::HashMap<String, String>>) -> impl Stream<Item = Result<GQLSet_MapNodeEdit, SubError>> + 'a {
+	async fn mapNodeEdits<'a>(&self, ctx: &'a Context<'_>, filter: Option<FilterInput>, cached_entry_hashes: Option<std::collections::HashMap<String, String>>) -> impl Stream<Item = Result<GQLSet_MapNodeEdit, SubError>> + 'a + use<'a> {
 		handle_generic_gql_collection_subscription::<MapNodeEdit, GQLSet_MapNodeEdit>(ctx, "mapNodeEdits", filter, cached_entry_hashes, None).await
 	}
-	async fn mapNodeEdit<'a>(&self, ctx: &'a Context<'_>, id: String) -> impl Stream<Item = Result<Option<MapNodeEdit>, SubError>> + 'a {
+	async fn mapNodeEdit<'a>(&self, ctx: &'a Context<'_>, id: String) -> impl Stream<Item = Result<Option<MapNodeEdit>, SubError>> + 'a + use<'a> {
 		handle_generic_gql_doc_subscription::<MapNodeEdit>(ctx, "mapNodeEdits", id).await
 	}
 }

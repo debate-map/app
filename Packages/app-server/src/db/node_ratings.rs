@@ -156,10 +156,10 @@ gql_set_impl!(NodeRating);
 
 #[derive(Default)] pub struct SubscriptionShard_NodeRating;
 #[Subscription] impl SubscriptionShard_NodeRating {
-	async fn nodeRatings<'a>(&self, ctx: &'a Context<'_>, filter: Option<FilterInput>, cached_entry_hashes: Option<std::collections::HashMap<String, String>>) -> impl Stream<Item = Result<GQLSet_NodeRating, SubError>> + 'a {
+	async fn nodeRatings<'a>(&self, ctx: &'a Context<'_>, filter: Option<FilterInput>, cached_entry_hashes: Option<std::collections::HashMap<String, String>>) -> impl Stream<Item = Result<GQLSet_NodeRating, SubError>> + 'a + use<'a> {
 		handle_generic_gql_collection_subscription::<NodeRating, GQLSet_NodeRating>(ctx, "nodeRatings", filter, cached_entry_hashes, None).await
 	}
-	async fn nodeRating<'a>(&self, ctx: &'a Context<'_>, id: String) -> impl Stream<Item = Result<Option<NodeRating>, SubError>> + 'a {
+	async fn nodeRating<'a>(&self, ctx: &'a Context<'_>, id: String) -> impl Stream<Item = Result<Option<NodeRating>, SubError>> + 'a + use<'a> {
 		handle_generic_gql_doc_subscription::<NodeRating>(ctx, "nodeRatings", id).await
 	}
 }

@@ -155,10 +155,10 @@ gql_set_impl!(NodePhrasing);
 
 #[derive(Default)] pub struct SubscriptionShard_NodePhrasing;
 #[Subscription] impl SubscriptionShard_NodePhrasing {
-	async fn nodePhrasings<'a>(&self, ctx: &'a Context<'_>, filter: Option<FilterInput>, cached_entry_hashes: Option<std::collections::HashMap<String, String>>) -> impl Stream<Item = Result<GQLSet_NodePhrasing, SubError>> + 'a {
+	async fn nodePhrasings<'a>(&self, ctx: &'a Context<'_>, filter: Option<FilterInput>, cached_entry_hashes: Option<std::collections::HashMap<String, String>>) -> impl Stream<Item = Result<GQLSet_NodePhrasing, SubError>> + 'a + use<'a> {
 		handle_generic_gql_collection_subscription::<NodePhrasing, GQLSet_NodePhrasing>(ctx, "nodePhrasings", filter, cached_entry_hashes, None).await
 	}
-	async fn nodePhrasing<'a>(&self, ctx: &'a Context<'_>, id: String) -> impl Stream<Item = Result<Option<NodePhrasing>, SubError>> + 'a {
+	async fn nodePhrasing<'a>(&self, ctx: &'a Context<'_>, id: String) -> impl Stream<Item = Result<Option<NodePhrasing>, SubError>> + 'a + use<'a> {
 		handle_generic_gql_doc_subscription::<NodePhrasing>(ctx, "nodePhrasings", id).await
 	}
 }

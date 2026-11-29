@@ -160,10 +160,10 @@ gql_set_impl!(NodeLink);
 
 #[derive(Default)] pub struct SubscriptionShard_NodeLink;
 #[Subscription] impl SubscriptionShard_NodeLink {
-	async fn nodeLinks<'a>(&self, ctx: &'a Context<'_>, filter: Option<FilterInput>, cached_entry_hashes: Option<std::collections::HashMap<String, String>>) -> impl Stream<Item = Result<GQLSet_NodeLink, SubError>> + 'a {
+	async fn nodeLinks<'a>(&self, ctx: &'a Context<'_>, filter: Option<FilterInput>, cached_entry_hashes: Option<std::collections::HashMap<String, String>>) -> impl Stream<Item = Result<GQLSet_NodeLink, SubError>> + 'a + use<'a> {
 		handle_generic_gql_collection_subscription::<NodeLink, GQLSet_NodeLink>(ctx, "nodeLinks", filter, cached_entry_hashes, None).await
 	}
-	async fn nodeLink<'a>(&self, ctx: &'a Context<'_>, id: String) -> impl Stream<Item = Result<Option<NodeLink>, SubError>> + 'a {
+	async fn nodeLink<'a>(&self, ctx: &'a Context<'_>, id: String) -> impl Stream<Item = Result<Option<NodeLink>, SubError>> + 'a + use<'a> {
 		handle_generic_gql_doc_subscription::<NodeLink>(ctx, "nodeLinks", id).await
 	}
 }

@@ -96,10 +96,10 @@ gql_set_impl!(Term);
 
 #[derive(Default)] pub struct SubscriptionShard_Term;
 #[Subscription] impl SubscriptionShard_Term {
-	async fn terms<'a>(&self, ctx: &'a Context<'_>, filter: Option<FilterInput>, cached_entry_hashes: Option<std::collections::HashMap<String, String>>) -> impl Stream<Item = Result<GQLSet_Term, SubError>> + 'a {
+	async fn terms<'a>(&self, ctx: &'a Context<'_>, filter: Option<FilterInput>, cached_entry_hashes: Option<std::collections::HashMap<String, String>>) -> impl Stream<Item = Result<GQLSet_Term, SubError>> + 'a + use<'a> {
 		handle_generic_gql_collection_subscription::<Term, GQLSet_Term>(ctx, "terms", filter, cached_entry_hashes, None).await
 	}
-	async fn term<'a>(&self, ctx: &'a Context<'_>, id: String) -> impl Stream<Item = Result<Option<Term>, SubError>> + 'a {
+	async fn term<'a>(&self, ctx: &'a Context<'_>, id: String) -> impl Stream<Item = Result<Option<Term>, SubError>> + 'a + use<'a> {
 		handle_generic_gql_doc_subscription::<Term>(ctx, "terms", id).await
 	}
 }

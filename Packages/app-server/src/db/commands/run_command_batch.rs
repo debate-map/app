@@ -50,7 +50,7 @@ wrap_slow_macros! {
 
 #[derive(Default)] pub struct SubscriptionShard_RunCommandBatch;
 #[Subscription] impl SubscriptionShard_RunCommandBatch {
-	async fn run_command_batch<'a>(&self, gql_ctx: &'a async_graphql::Context<'a>, input: RunCommandBatchInput) -> impl Stream<Item = Result<RunCommandBatchResult, SubError>> + 'a {
+	async fn run_command_batch<'a>(&self, gql_ctx: &'a async_graphql::Context<'a>, input: RunCommandBatchInput) -> impl Stream<Item = Result<RunCommandBatchResult, SubError>> + 'a + use<'a> {
 		async_stream::stream! {
 			let mut anchor = DataAnchorFor1::empty(); // holds pg-client
 			let ctx = AccessorContext::new_write_advanced(&mut anchor, gql_ctx, false, Some(false)).await.map_err(to_sub_err)?;
@@ -73,7 +73,7 @@ wrap_slow_macros! {
 	}
 }
 
-pub async fn run_command_batch<'a>(ctx: &'a AccessorContext<'_>, actor: &'a User, _is_root: bool, input: RunCommandBatchInput, _extras: NoExtras) -> impl Stream<Item = Result<RunCommandBatchResult, SubError>> + 'a {
+pub async fn run_command_batch<'a>(ctx: &'a AccessorContext<'_>, actor: &'a User, _is_root: bool, input: RunCommandBatchInput, _extras: NoExtras) -> impl Stream<Item = Result<RunCommandBatchResult, SubError>> + 'a + use<'a> {
 	async_stream::stream! {
 		let RunCommandBatchInput { commands } = input;
 

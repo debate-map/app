@@ -191,10 +191,10 @@ gql_set_impl!(NodeTag);
 
 #[derive(Default)] pub struct SubscriptionShard_NodeTag;
 #[Subscription] impl SubscriptionShard_NodeTag {
-	async fn nodeTags<'a>(&self, ctx: &'a Context<'_>, filter: Option<FilterInput>, cached_entry_hashes: Option<std::collections::HashMap<String, String>>) -> impl Stream<Item = Result<GQLSet_NodeTag, SubError>> + 'a {
+	async fn nodeTags<'a>(&self, ctx: &'a Context<'_>, filter: Option<FilterInput>, cached_entry_hashes: Option<std::collections::HashMap<String, String>>) -> impl Stream<Item = Result<GQLSet_NodeTag, SubError>> + 'a + use<'a> {
 		handle_generic_gql_collection_subscription::<NodeTag, GQLSet_NodeTag>(ctx, "nodeTags", filter, cached_entry_hashes, None).await
 	}
-	async fn nodeTag<'a>(&self, ctx: &'a Context<'_>, id: String) -> impl Stream<Item = Result<Option<NodeTag>, SubError>> + 'a {
+	async fn nodeTag<'a>(&self, ctx: &'a Context<'_>, id: String) -> impl Stream<Item = Result<Option<NodeTag>, SubError>> + 'a + use<'a> {
 		handle_generic_gql_doc_subscription::<NodeTag>(ctx, "nodeTags", id).await
 	}
 }

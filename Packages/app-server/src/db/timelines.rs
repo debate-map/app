@@ -83,10 +83,10 @@ gql_set_impl!(Timeline);
 
 #[derive(Default)] pub struct SubscriptionShard_Timeline;
 #[Subscription] impl SubscriptionShard_Timeline {
-	async fn timelines<'a>(&self, ctx: &'a Context<'_>, filter: Option<FilterInput>, cached_entry_hashes: Option<std::collections::HashMap<String, String>>) -> impl Stream<Item = Result<GQLSet_Timeline, SubError>> + 'a {
+	async fn timelines<'a>(&self, ctx: &'a Context<'_>, filter: Option<FilterInput>, cached_entry_hashes: Option<std::collections::HashMap<String, String>>) -> impl Stream<Item = Result<GQLSet_Timeline, SubError>> + 'a + use<'a> {
 		handle_generic_gql_collection_subscription::<Timeline, GQLSet_Timeline>(ctx, "timelines", filter, cached_entry_hashes, None).await
 	}
-	async fn timeline<'a>(&self, ctx: &'a Context<'_>, id: String) -> impl Stream<Item = Result<Option<Timeline>, SubError>> + 'a {
+	async fn timeline<'a>(&self, ctx: &'a Context<'_>, id: String) -> impl Stream<Item = Result<Option<Timeline>, SubError>> + 'a + use<'a> {
 		handle_generic_gql_doc_subscription::<Timeline>(ctx, "timelines", id).await
 	}
 }
