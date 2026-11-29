@@ -13,19 +13,17 @@ use rust_shared::sentry;
 use rust_shared::serde::{Deserialize, Serialize};
 use rust_shared::serde_json::json;
 use tracing::{
-	error,
+	Event, Level, Metadata, Subscriber, error,
 	field::{Field, Visit},
 	metadata::LevelFilter,
 	span,
 	subscriber::Interest,
-	Event, Level, Metadata, Subscriber,
 };
 use tracing_subscriber::{
-	filter,
+	Layer, filter,
 	layer::{Context, Filter},
 	prelude::__tracing_subscriber_SubscriberExt,
 	util::SubscriberInitExt,
-	Layer,
 };
 
 use crate::{links::monitor_backend_link::MESSAGE_SENDER_TO_MONITOR_BACKEND, utils::type_aliases::ABSender};

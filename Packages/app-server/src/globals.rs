@@ -1,11 +1,11 @@
 #[cfg(unix)]
 use {
-	pyroscope::{pyroscope::PyroscopeAgentReady, PyroscopeAgent},
-	pyroscope_pprofrs::{pprof_backend, PprofConfig},
+	pyroscope::{PyroscopeAgent, pyroscope::PyroscopeAgentReady},
+	pyroscope_pprofrs::{PprofConfig, pprof_backend},
 };
 
 use dotenvy::dotenv;
-use graphlink_rust::{simplify_backtrace_str, DataAnchorFor1, MtxData, MtxDataWithExtraInfo, MtxGlobalMsg, MTX_GLOBAL_MESSAGE_SENDER_AND_RECEIVER};
+use graphlink_rust::{DataAnchorFor1, MTX_GLOBAL_MESSAGE_SENDER_AND_RECEIVER, MtxData, MtxDataWithExtraInfo, MtxGlobalMsg, simplify_backtrace_str};
 use rust_shared::{
 	domains::{get_env, is_prod},
 	flume,

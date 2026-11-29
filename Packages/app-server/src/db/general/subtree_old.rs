@@ -1,9 +1,9 @@
 use deadpool_postgres::{Client, Pool, Transaction};
-use futures_util::{stream, Future, Stream, StreamExt, TryFutureExt, TryStreamExt};
-use graphlink_rust::{start_read_transaction, AccessorContext, DataAnchor, DataAnchorFor1, FilterInput, GQLError, QueryFilter, SQLFragment};
+use futures_util::{Future, Stream, StreamExt, TryFutureExt, TryStreamExt, stream};
+use graphlink_rust::{AccessorContext, DataAnchor, DataAnchorFor1, FilterInput, GQLError, QueryFilter, SQLFragment, start_read_transaction};
 use lazy_static::lazy_static;
-use rust_shared::anyhow::{anyhow, Context, Error};
-use rust_shared::async_graphql::{self, async_stream, scalar, EmptySubscription, Object, OutputType, Schema, SimpleObject, Subscription, ID};
+use rust_shared::anyhow::{Context, Error, anyhow};
+use rust_shared::async_graphql::{self, EmptySubscription, ID, Object, OutputType, Schema, SimpleObject, Subscription, async_stream, scalar};
 use rust_shared::rust_macros::wrap_slow_macros;
 use rust_shared::serde::{Deserialize, Serialize};
 use rust_shared::serde_json::json;
@@ -22,11 +22,11 @@ use crate::db::node_links::NodeLink;
 use crate::db::node_phrasings::NodePhrasing;
 use crate::db::node_tags::NodeTag;
 use crate::db::terms::Term;
-use crate::utils::db::generic_handlers::subscriptions::{handle_generic_gql_collection_subscription, handle_generic_gql_doc_subscription, GQLSet};
+use crate::utils::db::generic_handlers::subscriptions::{GQLSet, handle_generic_gql_collection_subscription, handle_generic_gql_doc_subscription};
 use crate::utils::type_aliases::PGClientObject;
 
 use super::subtree::Subtree;
-use super::subtree_collector_old::{populate_subtree_collector_old, SubtreeCollector_Old};
+use super::subtree_collector_old::{SubtreeCollector_Old, populate_subtree_collector_old};
 
 pub async fn get_subtree_old(ctx: &AccessorContext<'_>, root_node_id: String, max_depth: Option<usize>) -> Result<Subtree, Error> {
 	let collector = SubtreeCollector_Old::default();

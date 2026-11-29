@@ -34,13 +34,13 @@
 )]
 #![feature(stmt_expr_attributes)] // allow attributes on expressions, eg. for disabling rustfmt per-expression
 
+use graphlink_rust::DataAnchorFor1;
+use graphlink_rust::links::pgstream::db_live_cache::start_db_live_cache;
+use graphlink_rust::links::pgstream::pgstream::start_pgstream_client_with_restart;
 use rust_shared::{
-	domains::{get_env, DomainsConstants},
+	domains::{DomainsConstants, get_env},
 	sentry, tokio,
 };
-use graphlink_rust::links::pgstream::pgstream::start_pgstream_client_with_restart;
-use graphlink_rust::links::pgstream::db_live_cache::start_db_live_cache;
-use graphlink_rust::DataAnchorFor1;
 use store::storage::AppStateArc;
 use tracing::error;
 
@@ -58,8 +58,8 @@ mod store;
 mod utils;
 // files
 mod globals;
-mod graphlink_config;
 mod gql;
+mod graphlink_config;
 mod router;
 
 //#[tokio::main(flavor = "multi_thread", worker_threads = 7)]

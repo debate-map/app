@@ -14,7 +14,7 @@ use crate::db::{
 		_permission_set::{APAction, APTable},
 	},
 	nodes_::_node::Node,
-	users::{get_user, User},
+	users::{User, get_user},
 };
 use rust_shared::anyhow::Error;
 

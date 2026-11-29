@@ -1,5 +1,5 @@
 use futures_util::TryStreamExt;
-use graphlink_rust::{body_to_bytes, AxumBody};
+use graphlink_rust::{AxumBody, body_to_bytes};
 use rust_shared::axum::http;
 use rust_shared::hyper::Request;
 
