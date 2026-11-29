@@ -24,25 +24,25 @@
 #![feature(stmt_expr_attributes)] // allow attributes on expressions, eg. for disabling rustfmt per-expression
 
 use axum::{
-	http::{header::CONTENT_TYPE, Method},
+	Router,
+	http::{Method, header::CONTENT_TYPE},
 	middleware,
 	response::{self, Html, IntoResponse},
 	routing::{any_service, get, get_service, post},
-	Router,
 };
-use graphlink_rust::{body_to_bytes, k8s_env, new_hyper_client_http, AxumBody};
-use rust_shared::async_graphql::http::{playground_source, GraphQLPlaygroundConfig};
-use rust_shared::axum::http::HeaderName;
-use rust_shared::axum::routing::{on_service, MethodFilter};
+use graphlink_rust::{AxumBody, body_to_bytes, k8s_env, new_hyper_client_http};
+use rust_shared::async_graphql::http::{GraphQLPlaygroundConfig, playground_source};
 use rust_shared::axum::Extension;
+use rust_shared::axum::http::HeaderName;
+use rust_shared::axum::routing::{MethodFilter, on_service};
 use rust_shared::bytes::Bytes;
-use rust_shared::flume::{unbounded, Receiver, Sender};
-use rust_shared::http_body_util::combinators::BoxBody;
+use rust_shared::flume::{Receiver, Sender, unbounded};
 use rust_shared::http_body_util::Full;
+use rust_shared::http_body_util::combinators::BoxBody;
 use rust_shared::hyper::body::Body;
 use rust_shared::hyper::{
-	header::{self, FORWARDED},
 	Request, Response, StatusCode, Uri,
+	header::{self, FORWARDED},
 };
 use rust_shared::hyper_util::client::legacy::Client;
 use rust_shared::hyper_util::rt::TokioExecutor;
@@ -51,7 +51,7 @@ use rust_shared::links::app_server_to_monitor_backend::LogEntry;
 use rust_shared::tokio::net::TcpListener;
 use rust_shared::tokio::{
 	runtime::Runtime,
-	sync::{broadcast, Mutex},
+	sync::{Mutex, broadcast},
 };
 use rust_shared::tower_http::cors::AllowOrigin;
 use rust_shared::utils::type_aliases::{FReceiver, FSender};
@@ -69,8 +69,8 @@ use std::{
 use tower::ServiceExt;
 use tower_http::services::ServeDir;
 use tower_http::{cors::CorsLayer, services::ServeFile};
-use tracing::{error, info, Level, Metadata};
-use tracing_subscriber::{filter, prelude::__tracing_subscriber_SubscriberExt, util::SubscriberInitExt, Layer};
+use tracing::{Level, Metadata, error, info};
+use tracing_subscriber::{Layer, filter, prelude::__tracing_subscriber_SubscriberExt, util::SubscriberInitExt};
 
 use crate::links::pod_proxies::{maybe_proxy_to_alertmanager, maybe_proxy_to_prometheus, store_admin_key_cookie};
 use crate::{

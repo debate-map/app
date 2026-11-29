@@ -11,7 +11,7 @@ use rust_shared::serde_json::{self, json};
 use rust_shared::tokio::{self, time};
 use rust_shared::tokio_tungstenite::{
 	connect_async,
-	tungstenite::{connect, Message},
+	tungstenite::{Message, connect},
 };
 use rust_shared::url::Url;
 use rust_shared::utils::type_aliases::JSONValue;
@@ -19,9 +19,9 @@ use rust_shared::uuid::Uuid;
 use tracing::{debug, error, info, trace};
 
 use crate::{
+	GeneralMessage,
 	store::storage::{AppStateArc, LQInstance_Partial},
 	utils::type_aliases::ABSender,
-	GeneralMessage,
 };
 
 pub async fn connect_to_app_server(app_state: AppStateArc, sender: ABSender<GeneralMessage>) {

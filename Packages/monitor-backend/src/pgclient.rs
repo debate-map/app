@@ -1,11 +1,11 @@
 use deadpool_postgres::{Manager, ManagerConfig, Pool, PoolConfig, RecyclingMethod, Runtime};
 use rust_shared::bytes::Bytes;
-use rust_shared::futures::{future, ready, Sink, StreamExt};
+use rust_shared::futures::{Sink, StreamExt, future, ready};
 use rust_shared::tokio::join;
 use rust_shared::utils::type_aliases::JSONValue;
 use rust_shared::{
 	tokio_postgres,
-	tokio_postgres::{tls::NoTlsStream, Client, Connection, NoTls, SimpleQueryMessage, SimpleQueryRow, Socket},
+	tokio_postgres::{Client, Connection, NoTls, SimpleQueryMessage, SimpleQueryRow, Socket, tls::NoTlsStream},
 };
 use std::{
 	env,
