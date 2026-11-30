@@ -5,7 +5,8 @@ use graphlink_rust::{
 	try_get_k8s_secret,
 };
 use rust_shared::anyhow::{Context, Error, anyhow, bail, ensure};
-use rust_shared::async_graphql::{self, EmptySubscription, Enum, ID, InputObject, Object, OutputType, Result, Schema, SimpleObject, Subscription, async_stream, scalar};
+use rust_shared::async_graphql::{self, EmptySubscription, Enum, ID, InputObject, Object, OutputType, Result, Schema, SimpleObject, Subscription, scalar};
+use rust_shared::async_stream;
 use rust_shared::base64::{Engine, engine::general_purpose::STANDARD as BASE64};
 use rust_shared::flume::{Receiver, Sender};
 use rust_shared::hyper::{Method, Request};

@@ -9,7 +9,7 @@ use oauth2::TokenResponse;
 use oauth2::basic::BasicClient;
 use oauth2::{AuthUrl, AuthorizationCode, ClientId, ClientSecret, CsrfToken, PkceCodeChallenge, RedirectUrl, RevocationUrl, Scope, StandardRevocableToken, TokenUrl};
 use rust_shared::anyhow::{Context, Error, anyhow};
-use rust_shared::async_graphql::{EmptySubscription, ID, Object, OutputType, Schema, SimpleObject, Subscription, async_stream, scalar};
+use rust_shared::async_graphql::{EmptySubscription, ID, Object, OutputType, Schema, SimpleObject, Subscription, scalar};
 use rust_shared::axum::extract::{Extension, Path};
 use rust_shared::axum::response::IntoResponse;
 use rust_shared::axum::routing::get;

@@ -3,7 +3,8 @@ use futures_util::{Future, Stream, StreamExt, TryFutureExt, TryStreamExt, stream
 use graphlink_rust::{AccessorContext, DataAnchor, DataAnchorFor1, FilterInput, GQLError, IndexMapAGQL, QueryFilter, SQLFragment, SubError, VecLenU32, start_read_transaction, to_sub_err};
 use lazy_static::lazy_static;
 use rust_shared::anyhow::{Context, Error, anyhow};
-use rust_shared::async_graphql::{self, EmptySubscription, ID, InputObject, Object, OutputType, Schema, SimpleObject, Subscription, async_stream, scalar};
+use rust_shared::async_graphql::{self, EmptySubscription, ID, InputObject, Object, OutputType, Schema, SimpleObject, Subscription, scalar};
+use rust_shared::async_stream;
 use rust_shared::indexmap::{IndexMap, IndexSet};
 use rust_shared::itertools::Itertools;
 use rust_shared::rust_macros::wrap_slow_macros;

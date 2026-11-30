@@ -1,7 +1,7 @@
 use futures_util::{Future, Stream, StreamExt, TryFutureExt, stream};
 use graphlink_rust::{AccessorContext, FilterInput, GQLError, SubError, get_db_entries, get_db_entry, handle_generic_gql_collection_query, handle_generic_gql_doc_query};
 use rust_shared::anyhow::Error;
-use rust_shared::async_graphql::{Context, EmptySubscription, ID, InputObject, Object, OutputType, Result, Schema, SimpleObject, Subscription, async_stream, scalar};
+use rust_shared::async_graphql::{Context, EmptySubscription, ID, InputObject, Object, OutputType, Result, Schema, SimpleObject, Subscription, scalar};
 use rust_shared::rust_macros::wrap_slow_macros;
 use rust_shared::serde::{Deserialize, Serialize};
 use rust_shared::serde_json::json;

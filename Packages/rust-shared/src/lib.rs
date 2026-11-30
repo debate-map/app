@@ -25,6 +25,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 pub extern crate anyhow;
 pub extern crate async_graphql;
 pub extern crate async_graphql_axum;
+pub extern crate async_stream;
 pub extern crate axum;
 pub extern crate base64;
 pub extern crate bytes;

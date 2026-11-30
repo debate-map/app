@@ -3,7 +3,7 @@ use crate::{
 	UserHidden, UserJWTData,
 };
 use anyhow::{anyhow, bail, Context, Error};
-use async_graphql::{async_stream, scalar, EmptySubscription, Object, OutputType, Schema, SimpleObject, Subscription, ID};
+use async_graphql::{scalar, EmptySubscription, Object, OutputType, Schema, SimpleObject, Subscription, ID};
 use axum::extract::Path;
 use axum::response::IntoResponse;
 use axum::routing::get;

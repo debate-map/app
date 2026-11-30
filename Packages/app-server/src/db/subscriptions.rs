@@ -2,7 +2,6 @@ use futures_util::{Stream, TryFutureExt, stream};
 use graphlink_rust::{AccessorContext, FilterInput, FilterOp, GQLError, QueryFilter, SubError, get_db_entry, handle_generic_gql_collection_query, handle_generic_gql_doc_query, handle_generic_gql_paginated_query, to_sub_err, to_sub_err_in_stream};
 use rust_shared::anyhow::{Error, anyhow};
 use rust_shared::async_graphql;
-use rust_shared::async_graphql::async_stream::{self, stream};
 use rust_shared::async_graphql::{Context, ID, InputObject, Object, OutputType, Schema, SimpleObject, Subscription};
 use rust_shared::rust_macros::wrap_slow_macros;
 use rust_shared::serde;

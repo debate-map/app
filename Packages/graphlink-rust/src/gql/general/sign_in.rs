@@ -19,7 +19,7 @@ use crate::{new_uuid_v4_as_b64, new_uuid_v4_as_b64_id};
 use crate::{params, upsert_db_entry_by_id_for_struct, username_to_fake_user_data, GQLRequestStorage};
 use crate::{store_user_data_for_google_sign_in, GoogleUserInfoResult};
 use anyhow::{anyhow, Context, Error};
-use async_graphql::{async_stream, scalar, EmptySubscription, InputObject, Object, OutputType, Schema, SimpleObject, Subscription, ID};
+use async_graphql::{scalar, EmptySubscription, InputObject, Object, OutputType, Schema, SimpleObject, Subscription, ID};
 use axum::extract::{Extension, Path};
 use axum::response::IntoResponse;
 use axum::routing::get;

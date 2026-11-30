@@ -4,7 +4,7 @@ use graphlink_rust::{AccessorContext, DataAnchor, DataAnchorFor1, FilterInput, Q
 use jsonschema::Validator;
 use lazy_static::lazy_static;
 use rust_shared::anyhow::{Context, Error, anyhow};
-use rust_shared::async_graphql::{EmptySubscription, ID, Object, OutputType, Schema, SimpleObject, Subscription, async_stream, scalar};
+use rust_shared::async_graphql::{EmptySubscription, ID, Object, OutputType, Schema, SimpleObject, Subscription, scalar};
 use rust_shared::db_constants::SYSTEM_USER_ID;
 use rust_shared::indexmap::IndexMap;
 use rust_shared::itertools::Itertools;

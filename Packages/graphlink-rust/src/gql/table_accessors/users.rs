@@ -1,5 +1,5 @@
 use crate::anyhow::Error;
-use crate::async_graphql::{async_stream, scalar, Context, EmptySubscription, InputObject, Object, OutputType, Result, Schema, SimpleObject, Subscription, ID};
+use crate::async_graphql::{scalar, Context, EmptySubscription, InputObject, Object, OutputType, Result, Schema, SimpleObject, Subscription, ID};
 use crate::rust_macros::wrap_slow_macros;
 use crate::serde::{Deserialize, Serialize};
 use crate::serde_json::json;

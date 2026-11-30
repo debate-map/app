@@ -1,7 +1,7 @@
 use anyhow::{anyhow, Error};
 use std::fmt::{self, Debug, Display, Formatter};
 
-use async_graphql::{async_stream, ErrorExtensions};
+use async_graphql::ErrorExtensions;
 use futures::Stream;
 use tracing::{
 	log::{self, error},

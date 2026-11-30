@@ -1,5 +1,5 @@
 use crate::anyhow::{anyhow, ensure, Context, Error};
-use crate::async_graphql::{async_stream, scalar, EmptySubscription, InputObject, Object, OutputType, Schema, SimpleObject, Subscription, ID};
+use crate::async_graphql::{scalar, EmptySubscription, InputObject, Object, OutputType, Schema, SimpleObject, Subscription, ID};
 use crate::indoc::indoc;
 use crate::postgres_protocol::message;
 use crate::rust_macros::wrap_slow_macros;
