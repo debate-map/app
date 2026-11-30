@@ -4315,8 +4315,6 @@ dependencies = [
 name = "rust_macros"
 version = "0.0.1"
 dependencies = [
- "async-graphql",
- "async-graphql-derive",
  "proc-macro2",
  "quote",
  "syn 3.0.10",
