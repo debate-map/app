@@ -1,17 +1,9 @@
-#![feature(let_chains)]
 //#![feature(unsized_locals)]
 //#![feature(unsized_fn_params)]
 //#![feature(integer_atomics, const_fn_trait_bound)] // needed for mem_alloc.rs
 //#![feature(box_patterns)]
 //#![feature(fn_traits)]
-// needed atm for GQLError (see TODO.rs)
-#![feature(auto_traits)]
-#![feature(negative_impls)]
-#![feature(try_blocks)]
 #![recursion_limit = "512"]
-// for lock-chain checks
-#![allow(incomplete_features)]
-#![feature(adt_const_params)]
 // sync among all rust crates
 #![warn(clippy::all, clippy::pedantic, clippy::cargo)]
 #![allow(
