@@ -134,7 +134,7 @@ async fn write(mut sender: SplitSink<WebSocket, Message>) {
 		let next_entry_as_str = serde_json::to_string(&next_msg).unwrap_or_else(|_| "[failed to serialize Message_ASToMB...]".to_string());
 
 		// in any websocket error, break loop
-		match sender.send(Message::Text(next_entry_as_str)).await {
+		match sender.send(Message::Text(next_entry_as_str.into())).await {
 			Ok(_res) => {},
 			Err(err) => {
 				// only warn, since this is likely to just be a case where the app-server is being re-deployed

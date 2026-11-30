@@ -177,9 +177,9 @@ async fn main() {
 		//.route("/send-mtx-results", post(send_mtx_results))
 		.route("/storeAdminKeyCookie", get(store_admin_key_cookie))
 		.route("/proxy/prometheus", get(maybe_proxy_to_prometheus))
-		.route("/proxy/prometheus/*path", get(maybe_proxy_to_prometheus))
+		.route("/proxy/prometheus/{*path}", get(maybe_proxy_to_prometheus))
 		.route("/proxy/alertmanager", get(maybe_proxy_to_alertmanager))
-		.route("/proxy/alertmanager/*path", get(maybe_proxy_to_alertmanager))
+		.route("/proxy/alertmanager/{*path}", get(maybe_proxy_to_alertmanager))
 		.fallback(get(handler));
 
 	let (mut msg_sender, msg_receiver): (ABSender<GeneralMessage>, ABReceiver<GeneralMessage>) = async_broadcast::broadcast(10000);

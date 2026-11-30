@@ -49,20 +49,20 @@ hyper-util = {version = "0.1.3", features = ["client", "client-legacy"] }
 #reqwest = { "0.11.25", default-features = false, features = ["rustls-tls", "json"] }
 reqwest = {version = "0.13.5", default-features = false, features = ["rustls", "json"] }
 
-tower = { version = "0.4", features = ["util"] }
+tower = { version = "0.5.3", features = ["util"] }
 #tower-web = "0.3.7"
-tower-http = { version = "0.5.2", features = ["cors", "fs", "trace", "compression-gzip", "compression-zstd"] }
+tower-http = { version = "0.7.1", features = ["cors", "fs", "trace", "compression-gzip", "compression-zstd"] }
 
 # axum (separate section, for more explicit version-synchronization with async-graphql-axum's subdep of "axum")
 #axum = { version = "0.4.5", features = ["ws"] }
 #axum = { git = "https://github.com/tokio-rs/axum.git", rev = "15914c4f15b375d5785b7f95be7685abba326c5e", features = ["ws", "headers", "json"] }
-axum = { version = "0.7.4", features = ["ws", "json"] }
+axum = { version = "0.8.9", features = ["ws", "json"] }
 
 serde_json = "1.0.76"
 #async-graphql = {version = "3.0.38", features = ["log"]}
 # sync with version in rust-macros
-async-graphql = "7.0.2"
-async-graphql-axum = "7.0.2"
+async-graphql = "7.2.1"
+async-graphql-axum = "7.2.1"
 async-stream = "0.3.6"
 
 # needed for async-graphql-axum customization
