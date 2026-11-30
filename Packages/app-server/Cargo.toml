@@ -6,8 +6,7 @@ publish = false
 
 # dependencies specific to linux
 [target.'cfg(unix)'.dependencies]
-pyroscope = "0.5.7"
-pyroscope_pprofrs = "0.2.7"
+pyroscope = { version = "2.1.5", features = ["backend-pprof-rs"] }
 
 [dependencies]
 #log = "0.4.16"
@@ -31,11 +30,6 @@ oauth2 = "5.0.0"
 dotenvy = "0.15.7"
 lexicon_fractional_index = "0.0.3"
 pastey = "0.2.3"
-
-# temp-fix for https://github.com/tikv/pprof-rs/issues/232
-#pprof = {git = "https://github.com/Erigara/pprof-rs", branch = "fix-pointer-align"}
-#pprof = {git = "https://github.com/Erigara/pprof-rs", rev = "5f624c20fdd36f3396b78b954edbc7fc8b85773c"}
-#pprof = {git = "https://github.com/Venryx/pprof-rs-from-erigara", rev = "da8ebcdab50cfdb7a85f03d9362f93b7b7f06cbd"}
 
 # needed for async-graphql examples-base, for now
 slab = "0.4.2"

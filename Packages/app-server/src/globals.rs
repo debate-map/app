@@ -1,7 +1,8 @@
 #[cfg(unix)]
-use {
-	pyroscope::{PyroscopeAgent, pyroscope::PyroscopeAgentReady},
-	pyroscope_pprofrs::{PprofConfig, pprof_backend},
+use pyroscope::{
+	PyroscopeAgent,
+	backend::{BackendConfig, PprofConfig, pprof_backend},
+	pyroscope::{PyroscopeAgentBuilder, PyroscopeAgentReady, PyroscopeConfig},
 };
 
 use dotenvy::dotenv;
@@ -63,9 +64,10 @@ pub fn set_up_globals() -> Option<ClientInitGuard> {
 #[cfg(unix)]
 pub fn set_up_globals_linux() -> PyroscopeAgent<PyroscopeAgentReady> {
 	// configure pprof (profiling backend) + pyroscope
-	let pprof_config = PprofConfig::new().sample_rate(100);
-	let backend_impl = pprof_backend(pprof_config);
-	let agent = PyroscopeAgent::builder("http://pyroscope.monitoring.svc.cluster.local:4040/", "app-server").backend(backend_impl).build().unwrap();
+	let pprof_config = PprofConfig { sample_rate: 100 };
+	let backend_impl = pprof_backend(pprof_config, BackendConfig::default());
+	let defaults = PyroscopeConfig::default();
+	let agent = PyroscopeAgentBuilder::new("http://pyroscope.monitoring.svc.cluster.local:4040/", "app-server", 100, defaults.spy_name, defaults.spy_version, backend_impl).build().unwrap();
 	agent
 }
 #[cfg(not(unix))]
