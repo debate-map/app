@@ -21,7 +21,6 @@ deadpool-postgres = "0.10.1"
 #flurry = "0.4.0"
 async-recursion = "1.0.0"
 #refinery = { version = "0.8.4", features = ["tokio-postgres"]}
-metrics = "0.24.6"
 lazy_static = "1.4.0"
 num_cpus = "1.0"
 jsonschema = "0.63.1"
@@ -41,7 +40,6 @@ pastey = "0.2.3"
 # needed for async-graphql examples-base, for now
 slab = "0.4.2"
 futures-util = "0.3.0"
-futures-timer = "3.0.2"
 
 #rust_macros = { path = "../rust-macros" }
 rust_shared = { path = "../rust-shared" }

@@ -208,14 +208,12 @@ dependencies = [
  "deadpool-postgres",
  "dotenvy",
  "dyn-clone",
- "futures-timer",
  "futures-util",
  "graphlink_rust",
  "itoa",
  "jsonschema",
  "lazy_static",
  "lexicon_fractional_index",
- "metrics",
  "num_cpus",
  "oauth2",
  "pastey",
@@ -1829,12 +1827,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cd417de3d1d015fc3bfd2b1ea46dfc7bab72ef86f1cc7cc9c78e728b34a6d1fd"
 
 [[package]]
-name = "futures-timer"
-version = "3.0.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "af43fadb8a98512d547e37b4e92e0ced13e205c061b87b4623eff01d918d6968"
-
-[[package]]
 name = "futures-util"
 version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2960,16 +2952,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "metrics"
-version = "0.24.6"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "89550ee9f79e88fef3119de263694973a8adb26c21d75322164fb8c493039fe2"
-dependencies = [
- "portable-atomic",
- "rapidhash",
-]
-
-[[package]]
 name = "micromap"
 version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3068,12 +3050,10 @@ name = "monitor_backend"
 version = "0.1.0"
 dependencies = [
  "async-broadcast",
- "async-recursion",
  "async-trait",
  "deadpool",
  "deadpool-postgres",
  "flume",
- "futures-timer",
  "futures-util",
  "graphlink_rust",
  "indexmap",
@@ -3717,12 +3697,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "portable-atomic"
-version = "1.15.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "05c8b63e8d9609db387f0324918f81d68fe27748f084ef092fb35954d0539a85"
-
-[[package]]
 name = "postgres-protocol"
 version = "0.6.5"
 source = "git+https://github.com/MaterializeInc/rust-postgres.git?rev=7bdd17b5acf4d7dbc53b08a9038793ab7e49da6c#7bdd17b5acf4d7dbc53b08a9038793ab7e49da6c"
@@ -4102,15 +4076,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "eb95882a1e14462c69aea9984bb261293ccfe6022ef8de0eda18bd5afb0052df"
 dependencies = [
  "rand_core 0.10.1",
-]
-
-[[package]]
-name = "rapidhash"
-version = "4.5.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5da7e78a036ce858e8d55b7e7dc8ba3a88b78350fd2155d3591bbd966b58589e"
-dependencies = [
- "rustversion",
 ]
 
 [[package]]
