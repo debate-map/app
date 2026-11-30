@@ -6,11 +6,8 @@ pub enum Lock {
 	//LQGroup_groups_x = 1,
 	LQGroup_batches_x = 1,
 	LQInstance_entry_watchers = 2,
-	LQInstance_last_entries = 3, // sync this value with macro below
+	LQInstance_last_entries = 3,
 }
-// these macros are needed for cases where comparisons are done in the "where" clause of a function (where Lock::X cannot be used)
-macro_rules! lock_as_usize_LQInstance_last_entries { {} => { 4  } }
-pub(crate) use lock_as_usize_LQInstance_last_entries;
 
 pub enum Assert<const CHECK: bool> {}
 pub trait IsTrue {}
