@@ -19,10 +19,8 @@ impl IsTrue for Assert<true> {}
 /// Helper function to avoid deadlocks, by ensuring that if multiple locks are held simultaneously, that their acquisition order is the same each time.
 /// * Usage: Whenever a given scope already holds a guard/lock of a type listed in the `Lock` enum ("T1"), and is about to acquire another ("T2"), call this function with T1 and T2 as const-parameters.
 /// * Effect: The Rust compiler checks whether the "order value" of T1 is lower than that of T2 (as determined by the usize values in the Lock enum); if not, a compile-time error is thrown.
-pub fn check_lock_order<const T1: Lock, const T2: Lock>()
-where
-	Assert<{ (T1 as usize) < (T2 as usize) }>: IsTrue,
-{
+pub fn check_lock_order<const T1: Lock, const T2: Lock>() {
+	const { assert!((T1 as usize) < (T2 as usize), "locks taken out of order") }
 }
 /*pub fn check_lock_order_usize<const T1: usize, const T2: usize>()
 	where Assert::<{T1 < T2}>: IsTrue,

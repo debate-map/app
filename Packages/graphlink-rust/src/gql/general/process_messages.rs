@@ -102,7 +102,7 @@ impl SubscriptionShard_ProcessMessages {
 			let ctx = AccessorContext::new_read(&mut anchor, gql_ctx, false).await?;
 			let actor = get_user_info_from_gql_ctx(&gql_ctx, &ctx).await?;
 			if actor.id.0 != input.userChannel {
-				Err(SubError::new("Users can only access the process-messages channel for their own account/user.".o()))?;
+				Err(Error::from(SubError::new("Users can only access the process-messages channel for their own account/user.".o())))?;
 			}
 		};
 		/*if let Err(e) = init_err {
