@@ -1,4 +1,4 @@
-use rust_shared::anyhow::{anyhow, Error};
+use rust_shared::anyhow::{Error, anyhow};
 
 pub fn err_should_be_populated(field_path: &str) -> Error {
 	anyhow!(r#"The `{}` field should be populated at this point."#, field_path)

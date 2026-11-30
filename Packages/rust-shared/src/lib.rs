@@ -1,11 +1,3 @@
-// for IteratorV
-#![feature(iterator_try_collect)]
-#![feature(try_trait_v2)]
-#![feature(try_trait_v2_residual)]
-// for lock-chain checks
-#![allow(incomplete_features)]
-#![feature(adt_const_params)]
-#![feature(generic_const_exprs)]
 // sync among all rust crates
 #![warn(clippy::all, clippy::pedantic, clippy::cargo)]
 #![allow(
@@ -26,7 +18,6 @@
     // to avoid false-positives, of certain functions, as well as for [Serialize/Deserialize]_Stub macro-usage (wrt private fields)
     dead_code,
 )]
-#![feature(stmt_expr_attributes)] // allow attributes on expressions, eg. for disabling rustfmt per-expression
 
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -34,6 +25,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 pub extern crate anyhow;
 pub extern crate async_graphql;
 pub extern crate async_graphql_axum;
+pub extern crate async_stream;
 pub extern crate axum;
 pub extern crate base64;
 pub extern crate bytes;

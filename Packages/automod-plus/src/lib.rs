@@ -78,7 +78,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use syn::parse::{Parse, ParseStream};
-use syn::{parse_macro_input, LitStr, Visibility};
+use syn::{LitStr, Visibility, parse_macro_input};
 
 struct Options {
 	vis: Visibility,

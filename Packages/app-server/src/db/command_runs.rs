@@ -1,13 +1,13 @@
-use futures_util::{stream, Stream, TryFutureExt};
-use graphlink_rust::{handle_generic_gql_collection_query, handle_generic_gql_doc_query, FilterInput, GQLError, QueryFilter, SubError};
-use rust_shared::async_graphql::{Context, Object, OutputType, Schema, SimpleObject, Subscription, ID};
-use rust_shared::rust_macros::{wrap_serde_macros, wrap_slow_macros, Deserialize_Stub, Serialize_Stub};
+use futures_util::{Stream, TryFutureExt, stream};
+use graphlink_rust::{FilterInput, GQLError, QueryFilter, SubError, handle_generic_gql_collection_query, handle_generic_gql_doc_query};
+use rust_shared::async_graphql::{Context, ID, Object, OutputType, Schema, SimpleObject, Subscription};
+use rust_shared::rust_macros::{Deserialize_Stub, Serialize_Stub, wrap_serde_macros, wrap_slow_macros};
 use rust_shared::serde::{Deserialize, Serialize};
 use rust_shared::tokio_postgres::{Client, Row};
 use rust_shared::{async_graphql, serde, serde_json};
 
 use crate::gql_set_impl;
-use crate::utils::db::generic_handlers::subscriptions::{handle_generic_gql_collection_subscription, handle_generic_gql_doc_subscription, GQLSet};
+use crate::utils::db::generic_handlers::subscriptions::{GQLSet, handle_generic_gql_collection_subscription, handle_generic_gql_doc_subscription};
 
 use super::_shared::access_policy_target::AccessPolicyTarget;
 
@@ -76,10 +76,10 @@ gql_set_impl!(CommandRun);
 
 #[derive(Default)] pub struct SubscriptionShard_CommandRun;
 #[Subscription] impl SubscriptionShard_CommandRun {
-	async fn commandRuns<'a>(&self, ctx: &'a Context<'_>, filter: Option<FilterInput>, cached_entry_hashes: Option<std::collections::HashMap<String, String>>) -> impl Stream<Item = Result<GQLSet_CommandRun, SubError>> + 'a {
+	async fn commandRuns<'a>(&self, ctx: &'a Context<'_>, filter: Option<FilterInput>, cached_entry_hashes: Option<std::collections::HashMap<String, String>>) -> impl Stream<Item = Result<GQLSet_CommandRun, SubError>> + 'a + use<'a> {
 		handle_generic_gql_collection_subscription::<CommandRun, GQLSet_CommandRun>(ctx, "commandRuns", filter, cached_entry_hashes, None).await
 	}
-	async fn commandRun<'a>(&self, ctx: &'a Context<'_>, id: String) -> impl Stream<Item = Result<Option<CommandRun>, SubError>> + 'a {
+	async fn commandRun<'a>(&self, ctx: &'a Context<'_>, id: String) -> impl Stream<Item = Result<Option<CommandRun>, SubError>> + 'a + use<'a> {
 		handle_generic_gql_doc_subscription::<CommandRun>(ctx, "commandRuns", id).await
 	}
 }

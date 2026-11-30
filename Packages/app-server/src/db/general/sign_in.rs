@@ -5,22 +5,22 @@ use std::time::Duration;
 use deadpool_postgres::tokio_postgres::Row;
 use futures_util::{Stream, TryStreamExt};
 use graphlink_rust::{
-	get_db_entries, get_or_create_k8s_secret, get_uri_params, k8s_dev, make_reliable, new_uuid_v4_as_b64, new_uuid_v4_as_b64_id, time_since_epoch_ms_i64, to_anyhow, to_sub_err, to_sub_err_in_stream, AccessorContext, DataAnchorFor1, GQLRequestStorage, SubError, ToOwnedV, UserJWTData,
+	AccessorContext, DataAnchorFor1, GQLRequestStorage, SubError, ToOwnedV, UserJWTData, get_db_entries, get_or_create_k8s_secret, get_uri_params, k8s_dev, make_reliable, new_uuid_v4_as_b64, new_uuid_v4_as_b64_id, time_since_epoch_ms_i64, to_anyhow, to_sub_err, to_sub_err_in_stream,
 };
-use oauth2::basic::BasicClient;
-use oauth2::reqwest::async_http_client;
 use oauth2::TokenResponse;
+use oauth2::basic::BasicClient;
 use oauth2::{AuthUrl, AuthorizationCode, ClientId, ClientSecret, CsrfToken, PkceCodeChallenge, RedirectUrl, RevocationUrl, Scope, StandardRevocableToken, TokenUrl};
-use rust_shared::anyhow::{anyhow, Context, Error};
-use rust_shared::async_graphql::{async_stream, scalar, EmptySubscription, InputObject, Object, OutputType, Schema, SimpleObject, Subscription, ID};
+use rust_shared::anyhow::{Context, Error, anyhow};
+use rust_shared::async_graphql::{EmptySubscription, ID, InputObject, Object, OutputType, Schema, SimpleObject, Subscription, scalar};
+use rust_shared::async_stream;
 use rust_shared::axum::extract::{Extension, Path};
 use rust_shared::axum::response::IntoResponse;
 use rust_shared::axum::routing::get;
-use rust_shared::axum::{response, Router};
+use rust_shared::axum::{Router, response};
 use rust_shared::db_constants::SYSTEM_POLICY_PUBLIC_UNGOVERNED_NAME;
-use rust_shared::domains::{get_server_url, GetServerURL_Options, ServerPod};
-use rust_shared::hyper::body::Body;
+use rust_shared::domains::{GetServerURL_Options, ServerPod, get_server_url};
 use rust_shared::hyper::Request;
+use rust_shared::hyper::body::Body;
 use rust_shared::indoc::{formatdoc, indoc};
 use rust_shared::jwt_simple::prelude::{Claims, HS256Key, MACLike, VerificationOptions};
 use rust_shared::once_cell::sync::{Lazy, OnceCell};
@@ -35,12 +35,12 @@ use crate::db::_general::GenericMutation_Result;
 use crate::db::access_policies::{get_access_policy, get_system_access_policy};
 use crate::db::commands::_command::upsert_db_entry_by_id_for_struct;
 use crate::db::general::sign_in_::fake_user::username_to_fake_user_data;
-use crate::db::general::sign_in_::google::{store_user_data_for_google_sign_in, GoogleUserInfoResult};
+use crate::db::general::sign_in_::google::{GoogleUserInfoResult, store_user_data_for_google_sign_in};
 use crate::db::general::subtree_collector::params;
-use crate::db::user_hiddens::{get_user_hidden, get_user_hiddens, UserHidden};
-use crate::db::users::{get_user, PermissionGroups, User};
+use crate::db::user_hiddens::{UserHidden, get_user_hidden, get_user_hiddens};
+use crate::db::users::{PermissionGroups, User, get_user};
 use crate::router::route_path;
-use crate::store::storage::{get_app_state_from_gql_ctx, AppStateArc, SignInMsg};
+use crate::store::storage::{AppStateArc, SignInMsg, get_app_state_from_gql_ctx};
 use crate::utils::type_aliases::ABSender;
 
 use rust_shared::utils::auth::jwt_utils_base::get_or_create_jwt_key_hs256;
@@ -53,7 +53,8 @@ async fn auth_google_callback(Extension(state): Extension<AppStateArc>, req: Req
 	let attempt_id = params.get("state").map(|a| a.clone()).unwrap_or("n/a".to_owned());
 
 	info!("Got uri:{:?} @attemptID:{}", uri, attempt_id);
-	if let Err(err) = state.channel_for_sign_in_messages__sender_base.send(SignInMsg::GotCallbackData(uri.clone())) { // a tokio broadcast channel in the crate's AppState; send is sync
+	if let Err(err) = state.channel_for_sign_in_messages__sender_base.send(SignInMsg::GotCallbackData(uri.clone())) {
+		// a tokio broadcast channel in the crate's AppState; send is sync
 		error!("Got error while broadcasting callback-data:{}", err);
 		return response::Html(format!("Got error while broadcasting callback-data. Please refresh page to try again."));
 	}
@@ -117,7 +118,7 @@ impl SignInStartResult {
 	/// * `provider` - The authentication flow/website/sign-in-service that will be used. [string, options: "google", "dev"]
 	/// * `jwtDuration` - How long until the generated JWT should expire, in seconds. [i64]
 	/// * `preferredUsername` - Used by the "dev" provider as part of the constructed user-data. [string]
-	async fn signInStart<'a>(&self, gql_ctx: &'a async_graphql::Context<'a>, input: SignInStartInput) -> impl Stream<Item = Result<SignInStartResult, SubError>> + 'a {
+	async fn signInStart<'a>(&self, gql_ctx: &'a async_graphql::Context<'a>, input: SignInStartInput) -> impl Stream<Item = Result<SignInStartResult, SubError>> + 'a + use<'a> {
 		let SignInStartInput { provider, jwtDuration, jwtReadOnly, preferredUsername } = input;
 		let jwtReadOnly = jwtReadOnly.unwrap_or(false);
 
@@ -133,11 +134,14 @@ impl SignInStartResult {
 		}).expect("Could not construct callback URL");
 
 		// Set up the config for the Google OAuth2 process.
-		let client = BasicClient::new(google_client_id, Some(google_client_secret), auth_url, Some(token_url))
+		let client = BasicClient::new(google_client_id)
+			.set_client_secret(google_client_secret)
+			.set_auth_uri(auth_url)
+			.set_token_uri(token_url)
 			// This example will be running its own server at localhost:8080. (see below for the server implementation)
 			.set_redirect_uri(RedirectUrl::new(callback_url).expect("Invalid redirect URL"))
 			// Google supports OAuth 2.0 Token Revocation (RFC-7009)
-			.set_revocation_uri(RevocationUrl::new("https://oauth2.googleapis.com/revoke".to_string()).expect("Invalid revocation endpoint URL"));
+			.set_revocation_url(RevocationUrl::new("https://oauth2.googleapis.com/revoke".to_string()).expect("Invalid revocation endpoint URL"));
 
 		// Google supports Proof Key for Code Exchange (PKCE - https://oauth.net/2/pkce/).
 		// Create a PKCE code verifier and SHA-256 encode it as a code challenge.
@@ -218,11 +222,13 @@ impl SignInStartResult {
 
 											let pkce_code_verifier_copy = serde_json::from_str(&pkce_code_verifier_as_json).unwrap();
 
+											// redirects stay off: following them during the token exchange opens the door to ssrf (per the oauth2 docs)
+											let http_client = oauth2::reqwest::ClientBuilder::new().redirect(oauth2::reqwest::redirect::Policy::none()).build().with_context(|| "Failed to build the http client for the Google token request.").map_err(to_sub_err)?;
 											// Exchange the code with a token.
 											let token_or_error_response = client
 												.exchange_code(code)
 												.set_pkce_verifier(pkce_code_verifier_copy)
-												.request_async(async_http_client).await;
+												.request_async(&http_client).await;
 
 											info!("Google returned the following token/error response:\n{:?}\n", token_or_error_response);
 
@@ -271,7 +277,7 @@ impl SignInStartResult {
 	}
 
 	/// Attaches the provided sign-in data (`jwt`) to the current websocket connection, authenticating subsequent requests sent over it.
-	async fn signInAttach<'a>(&self, ctx: &'a async_graphql::Context<'a>, input: SignInAttachInput) -> impl Stream<Item = Result<SignInAttachResult, SubError>> + 'a {
+	async fn signInAttach<'a>(&self, ctx: &'a async_graphql::Context<'a>, input: SignInAttachInput) -> impl Stream<Item = Result<SignInAttachResult, SubError>> + 'a + use<'a> {
 		let jwt_storage_arc = {
 			let request_storage = ctx.data::<GQLRequestStorage>().unwrap();
 			let jwt_storage_arc = &request_storage.jwt;

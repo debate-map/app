@@ -1,9 +1,9 @@
 use futures_util::future::join_all;
-use futures_util::{stream, Stream, TryFutureExt};
-use graphlink_rust::{get_db_entry, handle_generic_gql_collection_query, handle_generic_gql_doc_query, to_gql_err, AccessorContext, FilterInput, GQLError, SubError};
-use rust_shared::anyhow::{anyhow, bail, Error};
+use futures_util::{Stream, TryFutureExt, stream};
+use graphlink_rust::{AccessorContext, FilterInput, GQLError, SubError, get_db_entry, handle_generic_gql_collection_query, handle_generic_gql_doc_query, to_gql_err};
+use rust_shared::anyhow::{Error, anyhow, bail};
 use rust_shared::async_graphql::{self, Enum};
-use rust_shared::async_graphql::{Context, InputObject, Object, OutputType, Schema, SimpleObject, Subscription, ID};
+use rust_shared::async_graphql::{Context, ID, InputObject, Object, OutputType, Schema, SimpleObject, Subscription};
 use rust_shared::indexmap::IndexMap;
 use rust_shared::rust_macros::wrap_slow_macros;
 use rust_shared::serde;
@@ -14,7 +14,7 @@ use rust_shared::tokio_postgres::{Client, Row};
 use rust_shared::utils::type_aliases::JSONValue;
 
 use crate::gql_set_impl;
-use crate::utils::db::generic_handlers::subscriptions::{handle_generic_gql_collection_subscription, handle_generic_gql_doc_subscription, GQLSet};
+use crate::utils::db::generic_handlers::subscriptions::{GQLSet, handle_generic_gql_collection_subscription, handle_generic_gql_doc_subscription};
 use crate::utils::db::pg_row_to_json::postgres_row_to_struct;
 
 use super::general::permission_helpers::{assert_user_can_delete, is_user_creator_or_mod};
@@ -39,10 +39,10 @@ gql_set_impl!(Node);
 
 #[derive(Default)] pub struct SubscriptionShard_Node;
 #[Subscription] impl SubscriptionShard_Node {
-	async fn nodes<'a>(&self, ctx: &'a Context<'_>, filter: Option<FilterInput>, cached_entry_hashes: Option<std::collections::HashMap<String, String>>) -> impl Stream<Item = Result<GQLSet_Node, SubError>> + 'a {
+	async fn nodes<'a>(&self, ctx: &'a Context<'_>, filter: Option<FilterInput>, cached_entry_hashes: Option<std::collections::HashMap<String, String>>) -> impl Stream<Item = Result<GQLSet_Node, SubError>> + 'a + use<'a> {
 		handle_generic_gql_collection_subscription::<Node, GQLSet_Node>(ctx, "nodes", filter, cached_entry_hashes, None).await
 	}
-	async fn node<'a>(&self, ctx: &'a Context<'_>, id: String) -> impl Stream<Item = Result<Option<Node>, SubError>> + 'a {
+	async fn node<'a>(&self, ctx: &'a Context<'_>, id: String) -> impl Stream<Item = Result<Option<Node>, SubError>> + 'a + use<'a> {
 		handle_generic_gql_doc_subscription::<Node>(ctx, "nodes", id).await
 	}
 }

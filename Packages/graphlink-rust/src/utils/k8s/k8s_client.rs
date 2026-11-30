@@ -27,7 +27,7 @@ use crate::utils::k8s::upgrade;
 pub async fn upgrade_to_websocket<B: Body + Send + Unpin + std::fmt::Debug + 'static>(client: Client<HttpsConnector<HttpConnector>, B>, mut request: hyper::Request<B>) -> Result<WebSocketStream<TokioIo<Upgraded>>, Error>
 where
 	<B as Body>::Data: std::marker::Send,
-	<B as Body>::Error: Into<std::boxed::Box<(dyn StdError + std::marker::Send + Sync + 'static)>>,
+	<B as Body>::Error: Into<std::boxed::Box<dyn StdError + std::marker::Send + Sync + 'static>>,
 {
 	// add various headers that are required by the websocket-upgrade process: https://stackoverflow.com/a/42334717
 	//let uri = request.uri().clone();

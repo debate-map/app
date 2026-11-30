@@ -1,7 +1,7 @@
 // the crate's row conversions, plus debate-map's old helper names on top (same results: every column, by name)
 pub use graphlink_rust::db::conversions::pg_row_to_json::*;
 use rust_shared::anyhow::Error;
-use rust_shared::serde::{de::DeserializeOwned, Deserialize};
+use rust_shared::serde::{Deserialize, de::DeserializeOwned};
 use rust_shared::serde_json;
 use rust_shared::tokio_postgres::Row;
 use rust_shared::utils::type_aliases::{JSONValue, RowData};

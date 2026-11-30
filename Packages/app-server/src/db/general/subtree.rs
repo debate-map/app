@@ -1,11 +1,10 @@
 use deadpool_postgres::{Client, Pool, Transaction};
-use futures_util::{stream, Future, Stream, StreamExt, TryFutureExt, TryStreamExt};
-use graphlink_rust::{start_read_transaction, to_sub_err, AccessorContext, DataAnchor, DataAnchorFor1, FilterInput, GQLError, IndexMapAGQL, QueryFilter, SQLFragment, SubError, VecLenU32};
-use jsonschema::output::BasicOutput;
-use jsonschema::JSONSchema;
+use futures_util::{Future, Stream, StreamExt, TryFutureExt, TryStreamExt, stream};
+use graphlink_rust::{AccessorContext, DataAnchor, DataAnchorFor1, FilterInput, GQLError, IndexMapAGQL, QueryFilter, SQLFragment, SubError, VecLenU32, start_read_transaction, to_sub_err};
 use lazy_static::lazy_static;
-use rust_shared::anyhow::{anyhow, Context, Error};
-use rust_shared::async_graphql::{self, async_stream, scalar, EmptySubscription, InputObject, Object, OutputType, Schema, SimpleObject, Subscription, ID};
+use rust_shared::anyhow::{Context, Error, anyhow};
+use rust_shared::async_graphql::{self, EmptySubscription, ID, InputObject, Object, OutputType, Schema, SimpleObject, Subscription, scalar};
+use rust_shared::async_stream;
 use rust_shared::indexmap::{IndexMap, IndexSet};
 use rust_shared::itertools::Itertools;
 use rust_shared::rust_macros::wrap_slow_macros;
@@ -27,7 +26,7 @@ use crate::db::commands::_command::NoExtras;
 use crate::db::commands::clone_subtree::clone_subtree;
 use crate::db::commands::delete_node::DeleteNodeInput;
 use crate::db::commands::delete_node_link::DeleteNodeLinkInput;
-use crate::db::commands::run_command_batch::{run_command_batch, CommandEntry, RunCommandBatchInput};
+use crate::db::commands::run_command_batch::{CommandEntry, RunCommandBatchInput, run_command_batch};
 use crate::db::general::sign_in_::jwt_utils::get_user_info_from_gql_ctx;
 use crate::db::medias::Media;
 use crate::db::node_links::NodeLink;
@@ -37,7 +36,7 @@ use crate::db::node_tags::NodeTag;
 use crate::db::nodes_::_node::Node;
 use crate::db::terms::Term;
 use crate::db::users::User;
-use crate::utils::db::generic_handlers::subscriptions::{handle_generic_gql_collection_subscription, handle_generic_gql_doc_subscription, GQLSet};
+use crate::utils::db::generic_handlers::subscriptions::{GQLSet, handle_generic_gql_collection_subscription, handle_generic_gql_doc_subscription};
 use crate::utils::db::pg_row_to_json::postgres_row_to_struct;
 use crate::utils::type_aliases::PGClientObject;
 
@@ -194,7 +193,7 @@ impl QueryShard_General_Subtree {
 
 #[derive(Default)] pub struct SubscriptionShared_General_Subtree;
 #[Subscription] impl SubscriptionShared_General_Subtree {
-	async fn delete_subtree<'a>(&self, gql_ctx: &'a async_graphql::Context<'a>, input: DeleteSubtreeInput) -> impl Stream<Item = Result<DeleteSubtreeResult, SubError>> + 'a {
+	async fn delete_subtree<'a>(&self, gql_ctx: &'a async_graphql::Context<'a>, input: DeleteSubtreeInput) -> impl Stream<Item = Result<DeleteSubtreeResult, SubError>> + 'a + use<'a> {
 		async_stream::stream! {
 			let mut anchor = DataAnchorFor1::empty(); // holds pg-client
 			let ctx = AccessorContext::new_write_advanced(&mut anchor, gql_ctx, false, Some(false)).await.map_err(to_sub_err)?;

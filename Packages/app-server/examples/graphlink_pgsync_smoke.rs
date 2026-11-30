@@ -4,7 +4,7 @@
 #[path = "../src/graphlink_config.rs"]
 mod graphlink_config;
 
-use graphlink_rust::{anyhow::Error, run_pgsync, tokio, AppState};
+use graphlink_rust::{AppState, anyhow::Error, run_pgsync, tokio};
 use tracing_subscriber::EnvFilter;
 
 #[tokio::main]
@@ -20,6 +20,9 @@ async fn main() {
 fn ok_or_exit(step: &str, result: Result<(), Error>) {
 	match result {
 		Ok(()) => println!("{step} OK"),
-		Err(err) => { println!("{step} FAILED: {err:?}"); std::process::exit(1); },
+		Err(err) => {
+			println!("{step} FAILED: {err:?}");
+			std::process::exit(1);
+		},
 	}
 }

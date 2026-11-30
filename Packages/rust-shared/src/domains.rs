@@ -1,6 +1,6 @@
 use std::env;
 
-use anyhow::{ensure, Error};
+use anyhow::{Error, ensure};
 use reqwest::Url;
 
 use graphlink_rust::ToOwnedV;

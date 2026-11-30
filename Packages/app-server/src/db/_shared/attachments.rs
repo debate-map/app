@@ -1,5 +1,5 @@
 use rust_shared::async_graphql;
-use rust_shared::async_graphql::{Context, InputObject, Object, OutputType, Schema, SimpleObject, Subscription, ID};
+use rust_shared::async_graphql::{Context, ID, InputObject, Object, OutputType, Schema, SimpleObject, Subscription};
 use rust_shared::rust_macros::wrap_slow_macros;
 use rust_shared::utils::type_aliases::JSONValue;
 use serde::{Deserialize, Serialize};

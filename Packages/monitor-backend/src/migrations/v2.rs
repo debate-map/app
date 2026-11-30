@@ -3,7 +3,7 @@ use rust_shared::utils::type_aliases::JSONValue;
 use rust_shared::{anyhow::Error, serde_json, tokio, tokio_postgres};
 use tracing::{error, info};
 
-use crate::{pgclient::create_client_advanced, utils::type_aliases::ABSender, GeneralMessage};
+use crate::{GeneralMessage, pgclient::create_client_advanced, utils::type_aliases::ABSender};
 
 pub async fn migrate_db_to_v2(msg_sender: ABSender<GeneralMessage>) -> Result<String, Error> {
 	let (mut client, connection) = create_client_advanced(false).await;

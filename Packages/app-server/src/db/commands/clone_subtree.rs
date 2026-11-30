@@ -1,11 +1,10 @@
 use deadpool_postgres::{Client, Pool, Transaction};
-use futures_util::{stream, Future, Stream, StreamExt, TryFutureExt, TryStreamExt};
-use graphlink_rust::{new_uuid_v4_as_b64, start_read_transaction, start_write_transaction, time_since_epoch_ms, time_since_epoch_ms_i64, AccessorContext, DataAnchor, DataAnchorFor1, FilterInput, QueryFilter, SQLFragment};
-use jsonschema::output::BasicOutput;
-use jsonschema::JSONSchema;
+use futures_util::{Future, Stream, StreamExt, TryFutureExt, TryStreamExt, stream};
+use graphlink_rust::{AccessorContext, DataAnchor, DataAnchorFor1, FilterInput, QueryFilter, SQLFragment, new_uuid_v4_as_b64, start_read_transaction, start_write_transaction, time_since_epoch_ms, time_since_epoch_ms_i64};
+use jsonschema::Validator;
 use lazy_static::lazy_static;
-use rust_shared::anyhow::{anyhow, Context, Error};
-use rust_shared::async_graphql::{async_stream, scalar, EmptySubscription, Object, OutputType, Schema, SimpleObject, Subscription, ID};
+use rust_shared::anyhow::{Context, Error, anyhow};
+use rust_shared::async_graphql::{EmptySubscription, ID, Object, OutputType, Schema, SimpleObject, Subscription, scalar};
 use rust_shared::db_constants::SYSTEM_USER_ID;
 use rust_shared::indexmap::IndexMap;
 use rust_shared::itertools::Itertools;
@@ -13,8 +12,8 @@ use rust_shared::rust_macros::wrap_slow_macros;
 use rust_shared::serde::{Deserialize, Serialize};
 use rust_shared::serde_json::json;
 use rust_shared::tokio::sync::RwLock;
-use rust_shared::tokio_postgres::types::ToSql;
 use rust_shared::tokio_postgres::Row;
+use rust_shared::tokio_postgres::types::ToSql;
 use rust_shared::utils::type_aliases::JSONValue;
 use rust_shared::{async_graphql, serde, serde_json};
 use std::collections::HashSet;
@@ -28,13 +27,13 @@ use crate::db::_general::GenericMutation_Result;
 use crate::db::access_policies_::_access_policy::AccessPolicy;
 use crate::db::general::subtree_collector::get_node_subtree;
 use crate::db::medias::Media;
-use crate::db::node_links::{get_node_links, NodeLink};
+use crate::db::node_links::{NodeLink, get_node_links};
 use crate::db::node_phrasings::NodePhrasing;
 use crate::db::node_revisions::NodeRevision;
 use crate::db::node_tags::{NodeTag, TagComp_CloneHistory};
 use crate::db::nodes_::_node::Node;
 use crate::db::terms::Term;
-use crate::utils::db::generic_handlers::subscriptions::{handle_generic_gql_collection_subscription, handle_generic_gql_doc_subscription, GQLSet};
+use crate::utils::db::generic_handlers::subscriptions::{GQLSet, handle_generic_gql_collection_subscription, handle_generic_gql_doc_subscription};
 use crate::utils::type_aliases::PGClientObject;
 use rust_shared::utils::type_aliases::RowData;
 
@@ -58,13 +57,12 @@ lazy_static! {
 		},
 		"required": ["parentNodeID", "rootNodeID", "maxDepth"],
 	});
-	static ref CLONE_SUBTREE_PAYLOAD_SCHEMA_JSON_COMPILED: JSONSchema = JSONSchema::compile(&CLONE_SUBTREE_PAYLOAD_SCHEMA_JSON).expect("A valid schema");
+	static ref CLONE_SUBTREE_PAYLOAD_SCHEMA_JSON_COMPILED: Validator = jsonschema::validator_for(&CLONE_SUBTREE_PAYLOAD_SCHEMA_JSON).expect("A valid schema");
 }
 
 pub async fn clone_subtree(gql_ctx: &async_graphql::Context<'_>, payload_raw: JSONValue) -> Result<GenericMutation_Result, Error> {
-	let output: BasicOutput = CLONE_SUBTREE_PAYLOAD_SCHEMA_JSON_COMPILED.apply(&payload_raw).basic();
-	if !output.is_valid() {
-		let output_json = serde_json::to_value(output)?;
+	if !CLONE_SUBTREE_PAYLOAD_SCHEMA_JSON_COMPILED.is_valid(&payload_raw) {
+		let output_json = serde_json::to_value(CLONE_SUBTREE_PAYLOAD_SCHEMA_JSON_COMPILED.evaluate(&payload_raw).list())?;
 		return Err(anyhow!(output_json));
 	}
 	let payload: CloneSubtreePayload = serde_json::from_value(payload_raw)?;

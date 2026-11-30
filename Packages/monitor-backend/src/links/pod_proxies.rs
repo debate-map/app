@@ -2,29 +2,30 @@ use async_graphql_axum::{GraphQLRequest, GraphQLResponse, GraphQLSubscription};
 use axum::body::HttpBody;
 use axum::extract::{Extension, FromRequest};
 use axum::http::header::CONTENT_TYPE;
-use axum::http::{uri::Uri, Request, Response};
 use axum::http::{HeaderValue, Method};
+use axum::http::{Request, Response, uri::Uri};
 use axum::response::{self, IntoResponse};
-use axum::routing::{get, on_service, post, MethodFilter};
-use axum::{extract, Json, Router};
+use axum::routing::{MethodFilter, get, on_service, post};
+use axum::{Json, Router, extract};
 use futures::future::{self, Future};
-use graphlink_rust::{full_body_from_str, hyper_response_to_axum_response, AxumBody, AxumResult, AxumResultE, AxumResultI, HyperClient, ToOwnedV};
-use rust_shared::anyhow::{anyhow, bail, ensure, Error};
-use rust_shared::async_graphql::http::{playground_source, GraphQLPlaygroundConfig};
+use graphlink_rust::{AxumBody, AxumResult, AxumResultE, AxumResultI, HyperClient, ToOwnedV, full_body_from_str, hyper_response_to_axum_response};
+use rust_shared::anyhow::{Error, anyhow, bail, ensure};
+use rust_shared::async_graphql::http::{GraphQLPlaygroundConfig, playground_source};
 use rust_shared::async_graphql::{self, MergedObject, MergedSubscription, Schema, Variables};
 use rust_shared::axum::extract::Path;
+use rust_shared::base64::{Engine, engine::general_purpose::STANDARD as BASE64};
 use rust_shared::bytes::Bytes;
 use rust_shared::domains::DomainsConstants;
 use rust_shared::http_body_util::Full;
 use rust_shared::hyper::service::service_fn;
-use rust_shared::hyper::{body::Body, StatusCode};
+use rust_shared::hyper::{StatusCode, body::Body};
 use rust_shared::hyper_util::client::legacy::connect::HttpConnector;
 use rust_shared::itertools::Itertools;
 use rust_shared::reqwest::header::SET_COOKIE;
 use rust_shared::serde_json::{self, json};
 use rust_shared::url::Url;
 use rust_shared::utils::type_aliases::JSONValue;
-use rust_shared::{async_graphql_axum, axum, base64, futures, tower, tower_http};
+use rust_shared::{async_graphql_axum, axum, futures, tower, tower_http};
 use std::convert::Infallible;
 use std::net::{IpAddr, Ipv4Addr};
 use std::str::FromStr;
@@ -86,7 +87,7 @@ pub fn get_admin_key_from_proxy_request(req: &Request<AxumBody>) -> Result<Strin
 			let (cookie_name, cookie_value) = cookie_entry.split_once("=").ok_or(anyhow!("Invalid cookie-str"))?;
 			if cookie_name == "adminKey" {
 				let admin_key_base64 = cookie_value;
-				let admin_key = String::from_utf8(base64::decode(admin_key_base64)?)?;
+				let admin_key = String::from_utf8(BASE64.decode(admin_key_base64)?)?;
 				return Ok(admin_key);
 			}
 		}

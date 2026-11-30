@@ -1,11 +1,13 @@
 use futures::executor::block_on;
-use futures_util::{stream, Future, Stream, StreamExt, TryFutureExt};
+use futures_util::{Future, Stream, StreamExt, TryFutureExt, stream};
 use graphlink_rust::{
-	body_to_str, exec_command_in_another_pod, get_k8s_pod_basic_infos, get_k8s_service_account_token, get_or_create_k8s_secret, get_reqwest_client_with_k8s_certs, make_reliable, new_hyper_client_http, time_since_epoch_ms_i64, try_get_k8s_secret, GQLError, MtxData, MtxDataForAGQL,
-	SubError, ToOwnedV,
+	GQLError, MtxData, MtxDataForAGQL, SubError, ToOwnedV, body_to_str, exec_command_in_another_pod, get_k8s_pod_basic_infos, get_k8s_service_account_token, get_or_create_k8s_secret, get_reqwest_client_with_k8s_certs, make_reliable, new_hyper_client_http, time_since_epoch_ms_i64,
+	try_get_k8s_secret,
 };
-use rust_shared::anyhow::{anyhow, bail, ensure, Context, Error};
-use rust_shared::async_graphql::{self, async_stream, scalar, EmptySubscription, Enum, InputObject, Object, OutputType, Result, Schema, SimpleObject, Subscription, ID};
+use rust_shared::anyhow::{Context, Error, anyhow, bail, ensure};
+use rust_shared::async_graphql::{self, EmptySubscription, Enum, ID, InputObject, Object, OutputType, Result, Schema, SimpleObject, Subscription, scalar};
+use rust_shared::async_stream;
+use rust_shared::base64::{Engine, engine::general_purpose::STANDARD as BASE64};
 use rust_shared::flume::{Receiver, Sender};
 use rust_shared::hyper::{Method, Request};
 use rust_shared::itertools::Itertools;
@@ -16,7 +18,7 @@ use rust_shared::serde::{Deserialize, Serialize};
 use rust_shared::serde_json::json;
 use rust_shared::tokio_postgres::Client;
 use rust_shared::utils::type_aliases::JSONValue;
-use rust_shared::{axum, base64, futures, reqwest, tower, tower_http};
+use rust_shared::{axum, futures, reqwest, tower, tower_http};
 use std::fs::File;
 use std::io::Read;
 use std::path::Path;
@@ -25,11 +27,11 @@ use std::{env, fs, vec};
 use std::{pin::Pin, task::Poll, time::Duration};
 use tracing::{error, info};
 
+use crate::GeneralMessage;
 use crate::migrations::v2::migrate_db_to_v2;
 use crate::store::storage::{AppStateArc, LQInstance_Partial};
-use crate::testing::general::{execute_test_sequence, TestSequence};
+use crate::testing::general::{TestSequence, execute_test_sequence};
 use crate::utils::type_aliases::{ABReceiver, ABSender};
-use crate::GeneralMessage;
 
 pub fn admin_key_is_correct(admin_key: String, log_message_if_wrong: bool) -> bool {
 	let result = admin_key == env::var("MONITOR_BACKEND_ADMIN_KEY").unwrap();
@@ -155,7 +157,7 @@ impl QueryShard_General {
 		}*/
 		let secret = get_or_create_k8s_secret("loki-stack-grafana".o(), "monitoring", None).await?;
 		let password_encoded = secret.data.get("admin-password").ok_or(anyhow!("Field \"admin-password\" missing!"))?.as_str().ok_or(anyhow!("Field \"admin-password\" not a string!"))?;
-		let password_bytes = base64::decode(password_encoded)?;
+		let password_bytes = BASE64.decode(password_encoded)?;
 		//let password_bytes = base64::decode_config(password_encoded, URL_SAFE_NO_PAD)?;
 		let password = String::from_utf8(password_bytes)?;
 		Ok(password.to_owned())
@@ -384,7 +386,7 @@ pub struct SubscriptionShard_General;
 #[Subscription]
 impl SubscriptionShard_General {
 	#[graphql(name = "_ping")]
-	async fn _ping(&self, _ctx: &async_graphql::Context<'_>) -> impl Stream<Item = PingResult> {
+	async fn _ping(&self, _ctx: &async_graphql::Context<'_>) -> impl Stream<Item = PingResult> + use<> {
 		let pong = "pong".to_owned();
 		// create the listed file in the app-server pod (eg. using Lens), if you've made an update that you need all clients to refresh for
 		let refreshPage = Path::new("./refreshPageForAllUsers_enabled").exists();
@@ -392,7 +394,7 @@ impl SubscriptionShard_General {
 		stream::once(async move { PingResult { pong, refreshPage } })
 	}
 
-	async fn logEntries<'a>(&self, ctx: &'a async_graphql::Context<'_>, admin_key: String) -> impl Stream<Item = Result<Vec<LogEntry>, SubError>> + 'a {
+	async fn logEntries<'a>(&self, ctx: &'a async_graphql::Context<'_>, admin_key: String) -> impl Stream<Item = Result<Vec<LogEntry>, SubError>> + 'a + use<'a> {
 		let msg_sender = ctx.data::<ABSender<GeneralMessage>>().unwrap();
 		let mut msg_receiver = msg_sender.new_receiver();
 		// msg_receiver.len() includes entries from before its creation, so set the messages_processed variable appropriately
@@ -453,7 +455,7 @@ impl SubscriptionShard_General {
 		result*/
 	}
 
-	async fn migrateLogEntries<'a>(&self, ctx: &'a async_graphql::Context<'_>, admin_key: String) -> impl Stream<Item = Result<MigrationLogEntry, SubError>> + 'a {
+	async fn migrateLogEntries<'a>(&self, ctx: &'a async_graphql::Context<'_>, admin_key: String) -> impl Stream<Item = Result<MigrationLogEntry, SubError>> + 'a + use<'a> {
 		let msg_sender = ctx.data::<ABSender<GeneralMessage>>().unwrap();
 		let mut msg_receiver = msg_sender.new_receiver();
 
@@ -481,7 +483,7 @@ impl SubscriptionShard_General {
 		base_stream
 	}
 
-	async fn testingLogEntries<'a>(&self, ctx: &'a async_graphql::Context<'_>, admin_key: String) -> impl Stream<Item = Result<TestingLogEntry, SubError>> + 'a {
+	async fn testingLogEntries<'a>(&self, ctx: &'a async_graphql::Context<'_>, admin_key: String) -> impl Stream<Item = Result<TestingLogEntry, SubError>> + 'a + use<'a> {
 		let msg_sender = ctx.data::<ABSender<GeneralMessage>>().unwrap();
 		let mut msg_receiver = msg_sender.new_receiver();
 

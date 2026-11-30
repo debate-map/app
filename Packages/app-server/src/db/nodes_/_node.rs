@@ -1,5 +1,5 @@
 use deadpool_postgres::tokio_postgres::Row;
-use rust_shared::async_graphql::{self, Enum, InputObject, SimpleObject, ID};
+use rust_shared::async_graphql::{self, Enum, ID, InputObject, SimpleObject};
 use rust_shared::indexmap::IndexMap;
 use rust_shared::serde_json;
 use rust_shared::utils::type_aliases::JSONValue;
@@ -7,7 +7,7 @@ use rust_shared::{anyhow::Error, rust_macros::wrap_slow_macros};
 use serde::{Deserialize, Serialize};
 
 use crate::db::commands::_command::{CanNullOrOmit, CanOmit};
-use crate::db::node_links::{get_first_link_under_parent, get_node_links, ClaimForm};
+use crate::db::node_links::{ClaimForm, get_first_link_under_parent, get_node_links};
 use graphlink_rust::AccessorContext;
 
 use super::_node_type::NodeType;

@@ -1,9 +1,9 @@
-use futures_util::{stream, Stream, TryFutureExt};
-use graphlink_rust::{as_debug_str, as_json_str, enum_to_string, get_db_entries, get_db_entry, handle_generic_gql_collection_query, handle_generic_gql_doc_query, AccessorContext, FilterInput, GQLError, SubError, ToOwnedV};
-use rust_shared::anyhow::{anyhow, bail, ensure, Error};
+use futures_util::{Stream, TryFutureExt, stream};
+use graphlink_rust::{AccessorContext, FilterInput, GQLError, SubError, ToOwnedV, as_debug_str, as_json_str, enum_to_string, get_db_entries, get_db_entry, handle_generic_gql_collection_query, handle_generic_gql_doc_query};
+use rust_shared::anyhow::{Error, anyhow, bail, ensure};
 use rust_shared::async_graphql;
 use rust_shared::async_graphql::Enum;
-use rust_shared::async_graphql::{Context, InputObject, Object, OutputType, Schema, SimpleObject, Subscription, ID};
+use rust_shared::async_graphql::{Context, ID, InputObject, Object, OutputType, Schema, SimpleObject, Subscription};
 use rust_shared::itertools::Itertools;
 use rust_shared::rust_macros::wrap_slow_macros;
 use rust_shared::serde;
@@ -16,11 +16,11 @@ use rust_shared::utils::type_aliases::JSONValue;
 use crate::db::node_links::get_node_links;
 use crate::db::nodes::get_node;
 use crate::gql_set_impl;
-use crate::utils::db::generic_handlers::subscriptions::{handle_generic_gql_collection_subscription, handle_generic_gql_doc_subscription, GQLSet};
+use crate::utils::db::generic_handlers::subscriptions::{GQLSet, handle_generic_gql_collection_subscription, handle_generic_gql_doc_subscription};
 
 use super::_shared::access_policy_target::AccessPolicyTarget;
 use super::commands::_shared::rating_processor::get_argument_impact_pseudo_ratings;
-use super::node_ratings_::_node_rating_type::{get_rating_type_info, NodeRatingType};
+use super::node_ratings_::_node_rating_type::{NodeRatingType, get_rating_type_info};
 use super::nodes::get_node_children;
 use super::nodes_::_node::RatingSummary;
 use super::nodes_::_node_type::NodeType;
@@ -156,10 +156,10 @@ gql_set_impl!(NodeRating);
 
 #[derive(Default)] pub struct SubscriptionShard_NodeRating;
 #[Subscription] impl SubscriptionShard_NodeRating {
-	async fn nodeRatings<'a>(&self, ctx: &'a Context<'_>, filter: Option<FilterInput>, cached_entry_hashes: Option<std::collections::HashMap<String, String>>) -> impl Stream<Item = Result<GQLSet_NodeRating, SubError>> + 'a {
+	async fn nodeRatings<'a>(&self, ctx: &'a Context<'_>, filter: Option<FilterInput>, cached_entry_hashes: Option<std::collections::HashMap<String, String>>) -> impl Stream<Item = Result<GQLSet_NodeRating, SubError>> + 'a + use<'a> {
 		handle_generic_gql_collection_subscription::<NodeRating, GQLSet_NodeRating>(ctx, "nodeRatings", filter, cached_entry_hashes, None).await
 	}
-	async fn nodeRating<'a>(&self, ctx: &'a Context<'_>, id: String) -> impl Stream<Item = Result<Option<NodeRating>, SubError>> + 'a {
+	async fn nodeRating<'a>(&self, ctx: &'a Context<'_>, id: String) -> impl Stream<Item = Result<Option<NodeRating>, SubError>> + 'a + use<'a> {
 		handle_generic_gql_doc_subscription::<NodeRating>(ctx, "nodeRatings", id).await
 	}
 }

@@ -1,8 +1,8 @@
-use futures_util::{stream, Stream, TryFutureExt};
-use graphlink_rust::{get_db_entries, get_db_entry, handle_generic_gql_collection_query, handle_generic_gql_doc_query, AccessorContext, FilterInput, GQLError, SubError};
+use futures_util::{Stream, TryFutureExt, stream};
+use graphlink_rust::{AccessorContext, FilterInput, GQLError, SubError, get_db_entries, get_db_entry, handle_generic_gql_collection_query, handle_generic_gql_doc_query};
 use rust_shared::anyhow::Error;
 use rust_shared::async_graphql;
-use rust_shared::async_graphql::{Context, InputObject, Object, OutputType, Schema, SimpleObject, Subscription, ID};
+use rust_shared::async_graphql::{Context, ID, InputObject, Object, OutputType, Schema, SimpleObject, Subscription};
 use rust_shared::indexmap::IndexMap;
 use rust_shared::rust_macros::wrap_slow_macros;
 use rust_shared::serde;
@@ -13,7 +13,7 @@ use rust_shared::tokio_postgres::{Client, Row};
 use rust_shared::utils::type_aliases::JSONValue;
 
 use crate::gql_set_impl;
-use crate::utils::db::generic_handlers::subscriptions::{handle_generic_gql_collection_subscription, handle_generic_gql_doc_subscription, GQLSet};
+use crate::utils::db::generic_handlers::subscriptions::{GQLSet, handle_generic_gql_collection_subscription, handle_generic_gql_doc_subscription};
 
 use super::commands::_command::{CanNullOrOmit, CanOmit};
 
@@ -106,10 +106,10 @@ gql_set_impl!(UserHidden);
 
 #[derive(Default)] pub struct SubscriptionShard_UserHidden;
 #[Subscription] impl SubscriptionShard_UserHidden {
-	async fn userHiddens<'a>(&self, ctx: &'a Context<'_>, filter: Option<FilterInput>, cached_entry_hashes: Option<std::collections::HashMap<String, String>>) -> impl Stream<Item = Result<GQLSet_UserHidden, SubError>> + 'a {
+	async fn userHiddens<'a>(&self, ctx: &'a Context<'_>, filter: Option<FilterInput>, cached_entry_hashes: Option<std::collections::HashMap<String, String>>) -> impl Stream<Item = Result<GQLSet_UserHidden, SubError>> + 'a + use<'a> {
 		handle_generic_gql_collection_subscription::<UserHidden, GQLSet_UserHidden>(ctx, "user_hiddens", filter, cached_entry_hashes, None).await
 	}
-	async fn userHidden<'a>(&self, ctx: &'a Context<'_>, id: String) -> impl Stream<Item = Result<Option<UserHidden>, SubError>> + 'a {
+	async fn userHidden<'a>(&self, ctx: &'a Context<'_>, id: String) -> impl Stream<Item = Result<Option<UserHidden>, SubError>> + 'a + use<'a> {
 		handle_generic_gql_doc_subscription::<UserHidden>(ctx, "user_hiddens", id).await
 	}
 }

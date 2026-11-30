@@ -5,7 +5,6 @@ use async_graphql::{resolver_utils::enum_value, EnumType};
 use axum::http::Uri;
 
 use async_graphql::{
-	async_stream::{self, stream},
 	parser::types::Field,
 	Object, OutputType, Positioned, Result,
 };

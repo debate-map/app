@@ -3,7 +3,7 @@ use crate::{
 	username_to_fake_user_data, AccessorContext, AppStateArc, AxumBody, DataAnchorFor1, GQLRequestStorage, JSONValue, PermissionGroups, SignInMsg, User, UserHidden, UserJWTData,
 };
 use anyhow::{anyhow, bail, Context, Error};
-use async_graphql::{async_stream, scalar, EmptySubscription, Object, OutputType, Schema, SimpleObject, Subscription, ID};
+use async_graphql::{scalar, EmptySubscription, Object, OutputType, Schema, SimpleObject, Subscription, ID};
 use axum::extract::{Extension, Path};
 use axum::response::IntoResponse;
 use axum::routing::get;
@@ -14,7 +14,6 @@ use hyper::Request;
 use indoc::indoc;
 use jwt_simple::prelude::{Claims, HS256Key, MACLike, VerificationOptions};
 use oauth2::basic::BasicClient;
-use oauth2::reqwest::async_http_client;
 use oauth2::TokenResponse;
 use oauth2::{AuthUrl, AuthorizationCode, ClientId, ClientSecret, CsrfToken, PkceCodeChallenge, RedirectUrl, RevocationUrl, Scope, StandardRevocableToken, TokenUrl};
 use once_cell::sync::{Lazy, OnceCell};

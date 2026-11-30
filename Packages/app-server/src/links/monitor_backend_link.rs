@@ -1,18 +1,19 @@
 use std::net::SocketAddr;
 
 use axum::{
+	Error,
 	body::HttpBody,
 	extract::{
-		ws::{Message, WebSocket},
 		ConnectInfo, Extension, WebSocketUpgrade,
+		ws::{Message, WebSocket},
 	},
 	response::IntoResponse,
-	Error,
 };
 use futures::{
 	sink::SinkExt,
 	stream::{SplitSink, SplitStream, StreamExt},
 };
+use graphlink_rust::MonitorEvent;
 use rust_shared::flume::Receiver;
 use rust_shared::hyper::{Response, StatusCode};
 use rust_shared::once_cell::sync::Lazy;
@@ -28,7 +29,6 @@ use rust_shared::{
 	serde_json, tokio,
 	utils::type_aliases::JSONValue,
 };
-use graphlink_rust::MonitorEvent;
 use tracing::{error, info, warn};
 
 use crate::utils::type_aliases::{ABReceiver, ABSender};
@@ -88,9 +88,7 @@ pub static MESSAGE_SENDER_TO_MONITOR_BACKEND: Lazy<(ABSender<Message_ASToMB>, AB
 // the crate's live-query events, passed on as the message monitor-backend already knows
 pub fn relay_graphlink_monitor_event(event: MonitorEvent) {
 	let message = match event {
-		MonitorEvent::LQInstanceUpdated { table_name, filter, last_entries, watchers_count, deleting } => {
-			Message_ASToMB::LQInstanceUpdated { table_name, filter, last_entries: last_entries.into_iter().map(|entry| entry.0).collect(), watchers_count, deleting }
-		},
+		MonitorEvent::LQInstanceUpdated { table_name, filter, last_entries, watchers_count, deleting } => Message_ASToMB::LQInstanceUpdated { table_name, filter, last_entries: last_entries.into_iter().map(|entry| entry.0).collect(), watchers_count, deleting },
 	};
 	// the crate calls this synchronously, so no await; the channel overflows instead of filling up
 	if let Err(err) = MESSAGE_SENDER_TO_MONITOR_BACKEND.0.try_broadcast(message) {
@@ -136,7 +134,7 @@ async fn write(mut sender: SplitSink<WebSocket, Message>) {
 		let next_entry_as_str = serde_json::to_string(&next_msg).unwrap_or_else(|_| "[failed to serialize Message_ASToMB...]".to_string());
 
 		// in any websocket error, break loop
-		match sender.send(Message::Text(next_entry_as_str)).await {
+		match sender.send(Message::Text(next_entry_as_str.into())).await {
 			Ok(_res) => {},
 			Err(err) => {
 				// only warn, since this is likely to just be a case where the app-server is being re-deployed

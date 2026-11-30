@@ -1,10 +1,10 @@
 use axum::{
+	Router,
 	body::{Body, Bytes},
 	http::{Request, StatusCode},
 	middleware::{self, Next},
 	response::{IntoResponse, Response},
 	routing::post,
-	Router,
 };
 use graphlink_rust::body_to_bytes;
 use rust_shared::{axum, futures, tower, tower_http};

@@ -1,11 +1,9 @@
 use deadpool_postgres::{Client, Pool, Transaction};
-use futures_util::{stream, Future, Stream, StreamExt, TryFutureExt, TryStreamExt};
-use graphlink_rust::{start_read_transaction, time_since_epoch_ms_i64, AccessorContext, DataAnchor, DataAnchorFor1, FilterInput, GQLError, IteratorV, QueryFilter, SQLFragment};
-use jsonschema::output::BasicOutput;
-use jsonschema::JSONSchema;
+use futures_util::{Future, Stream, StreamExt, TryFutureExt, TryStreamExt, stream};
+use graphlink_rust::{AccessorContext, DataAnchor, DataAnchorFor1, FilterInput, GQLError, IteratorV, QueryFilter, SQLFragment, start_read_transaction, time_since_epoch_ms_i64};
 use lazy_static::lazy_static;
-use rust_shared::anyhow::{anyhow, Context, Error};
-use rust_shared::async_graphql::{self, async_stream, scalar, EmptySubscription, Enum, InputObject, Object, OutputType, Schema, SimpleObject, Subscription, ID};
+use rust_shared::anyhow::{Context, Error, anyhow};
+use rust_shared::async_graphql::{self, EmptySubscription, Enum, ID, InputObject, Object, OutputType, Schema, SimpleObject, Subscription, scalar};
 use rust_shared::once_cell::sync::Lazy;
 use rust_shared::regex::Regex;
 use rust_shared::rust_macros::wrap_slow_macros;
@@ -31,7 +29,7 @@ use crate::db::node_phrasings::NodePhrasing;
 use crate::db::node_tags::NodeTag;
 use crate::db::terms::Term;
 use crate::store::storage::get_app_state_from_gql_ctx;
-use crate::utils::db::generic_handlers::subscriptions::{handle_generic_gql_collection_subscription, handle_generic_gql_doc_subscription, GQLSet};
+use crate::utils::db::generic_handlers::subscriptions::{GQLSet, handle_generic_gql_collection_subscription, handle_generic_gql_doc_subscription};
 use crate::utils::db::pg_row_to_json::postgres_row_to_struct;
 use crate::utils::type_aliases::PGClientObject;
 

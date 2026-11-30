@@ -9,23 +9,21 @@ use rust_shared::indexmap::IndexMap;
 use rust_shared::itertools::Itertools;
 use rust_shared::links::app_server_to_monitor_backend::{LogEntry, Message_ASToMB};
 use rust_shared::once_cell::sync::Lazy;
-use rust_shared::sentry;
+use rust_shared::sentry::integrations::tracing::{BreadcrumbLayer, ErrorLayer, SpanLayer};
 use rust_shared::serde::{Deserialize, Serialize};
 use rust_shared::serde_json::json;
 use tracing::{
-	error,
+	Event, Level, Metadata, Subscriber, error,
 	field::{Field, Visit},
 	metadata::LevelFilter,
 	span,
 	subscriber::Interest,
-	Event, Level, Metadata, Subscriber,
 };
 use tracing_subscriber::{
-	filter,
+	Layer, filter,
 	layer::{Context, Filter},
 	prelude::__tracing_subscriber_SubscriberExt,
 	util::SubscriberInitExt,
-	Layer,
 };
 
 use crate::{links::monitor_backend_link::MESSAGE_SENDER_TO_MONITOR_BACKEND, utils::type_aliases::ABSender};
@@ -95,7 +93,14 @@ pub fn set_up_logging() {
 
 	// IMPORTANT NOTE: For some reason, calls to `log::warn` and such get logged to the standard-out (probably passing through `printing_layer` above), but NOT to the `sending_layer`.
 	// So until the source issue is investigated, make sure to always using `tracing::X` instead of `log::X` in the codebase. (else those log-messages won't get sent to monitor-tool)
-	tracing_subscriber::registry().with(sending_layer).with(printing_layer).with(sentry::integrations::tracing::layer()).init();
+	// one sentry layer per job, with the same levels the old combined layer used by default
+	tracing_subscriber::registry()
+		.with(sending_layer)
+		.with(printing_layer)
+		.with(SpanLayer::new().with_filter(LevelFilter::INFO))
+		.with(BreadcrumbLayer::new().with_filter(filter::filter_fn(|metadata| matches!(*metadata.level(), Level::WARN | Level::INFO))))
+		.with(ErrorLayer::new().with_filter(LevelFilter::ERROR))
+		.init();
 }
 
 pub struct Layer_WithIntercept {}

@@ -1,18 +1,12 @@
-#![feature(let_chains)]
-#![feature(async_closure)]
 // for IteratorV
 #![feature(iterator_try_collect)]
 #![feature(try_trait_v2)]
 #![feature(try_trait_v2_residual)]
-// needed atm for GQLError (see TODO.rs)
-#![feature(auto_traits)]
-#![feature(negative_impls)]
 #![feature(try_blocks)]
 #![recursion_limit = "512"]
 // for lock-chain checks
 #![allow(incomplete_features)]
 #![feature(adt_const_params)]
-#![feature(generic_const_exprs)]
 // sync among all rust crates
 #![warn(clippy::all, clippy::pedantic, clippy::cargo)]
 #![allow(
