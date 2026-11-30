@@ -25,7 +25,7 @@ use rust_shared::tokio_postgres::{Row, types::ToSql};
 use std::{rc::Rc, sync::Arc};
 
 /// Helper to make it easier to provide inline sql-params of different types.
-pub fn params<'a>(parameters: &'a [&'a (dyn ToSql + Sync)]) -> Vec<&(dyn ToSql + Sync)> {
+pub fn params<'a>(parameters: &'a [&'a (dyn ToSql + Sync)]) -> Vec<&'a (dyn ToSql + Sync)> {
 	parameters.iter().map(|x| *x as &(dyn ToSql + Sync)).collect()
 }
 
