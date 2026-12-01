@@ -53,6 +53,7 @@ use crate::db::commands::update_timeline_step::MutationShard_UpdateTimelineStep;
 use crate::db::commands::update_user::MutationShard_UpdateUser;
 use crate::db::commands::update_user_hidden::MutationShard_UpdateUserHidden;
 use crate::db::commands::add_node_label::MutationShard_AddNodeLabel;
+use crate::db::commands::delete_node_label::MutationShard_DeleteNodeLabel;
 use crate::db::feedback_proposals::{QueryShard_Proposal, SubscriptionShard_Proposal};
 use crate::db::feedback_user_infos::{QueryShard_UserInfo, SubscriptionShard_UserInfo};
 use crate::db::general::backups::QueryShard_General_Backups;
@@ -179,6 +180,7 @@ pub struct MutationRoot(
 	MutationShard_TransferNodes,
 	MutationShard_UpdateNode, MutationShard_UpdateUser, MutationShard_UpdateUserHidden,
     MutationShard_AddNodeLabel,
+    MutationShard_DeleteNodeLabel
 );
 
 #[derive(MergedSubscription, Default)]
