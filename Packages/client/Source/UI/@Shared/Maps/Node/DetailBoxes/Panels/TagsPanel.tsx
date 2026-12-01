@@ -148,7 +148,7 @@ export const LabelInputAndDropdown = ({initialLabel, onLabelInputChange, onLabel
 		</DropDownTrigger>
 		<DropDownContent style={{ zIndex: zIndexes.dropdown, width: 240, padding: 0, border: "none"}}>
 		    <Column>
-		        {fetchingLabels || searchResult == null ? (
+		        {searchResult == null ? (
 					// only showing this when search text is empty, btw we can also do this while typing but the user input is faster than fetching speed, so it would be a lot of flickering
 					label.length === 0 && <Row p={2} style={{justifyContent: "center", alignItems: "center", backgroundColor: "white", color: "black"}}>"Loading popular labels..."</Row>
 		        ) : (
