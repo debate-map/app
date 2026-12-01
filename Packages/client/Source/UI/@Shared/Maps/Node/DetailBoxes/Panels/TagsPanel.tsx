@@ -40,7 +40,7 @@ const fetchNodeLabels = async (nodeId: string|n, searchText: string|n): Promise<
 	if (searchText) filter.searchText = searchText;
     if (nodeId) filter.nodeId = nodeId;
 
-	const result = await apolloClient.query({
+	const result = await apolloClient.query<{nodeLabels: NodeLabel[]}>({
 		query: gql`
 			query($filter: NodeLabelsInput!) {
 				nodeLabels(filter: $filter) {
@@ -53,7 +53,7 @@ const fetchNodeLabels = async (nodeId: string|n, searchText: string|n): Promise<
 		variables: {filter}
 	});
 
-	return new Map((result.data.nodeLabels as NodeLabel[]).map(item => [item.label, item]));
+	return new Map((result.data?.nodeLabels as NodeLabel[]).map(item => [item.label, item]));
 }
 
 type LabelDropdownContent_Props = {

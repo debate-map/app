@@ -268,7 +268,7 @@ export type DeleteNodeLabelInput = {
 };
 
 export const RunCommand_AddNodeLabel = async (inputFields: AddNodeLabelInput)=>{
-	const result = await apolloClient.mutate({
+	const result = await apolloClient.mutate<{addNodeLabel: {inserted: boolean}}>({
 		mutation: gql`
 			mutation($input: AddNodeLabelInput!) {
 				addNodeLabel(input: $input) { inserted }
@@ -277,11 +277,11 @@ export const RunCommand_AddNodeLabel = async (inputFields: AddNodeLabelInput)=>{
 		variables: {input: inputFields},
 	});
 
-	return result.data.addNodeLabel as {inserted: boolean};
+	return result.data?.addNodeLabel as {inserted: boolean};
 };
 
 export const RunCommand_DeleteNodeLabel = async (inputFields: DeleteNodeLabelInput)=>{
-	const result = await apolloClient.mutate({
+	const result = await apolloClient.mutate<{deleteNodeLabel: {stillCreatorLeft: boolean}}>({
 		mutation: gql`
 			mutation($input: DeleteNodeLabelInput!) {
 				deleteNodeLabel(input: $input) { stillCreatorLeft }
@@ -290,5 +290,5 @@ export const RunCommand_DeleteNodeLabel = async (inputFields: DeleteNodeLabelInp
 		variables: {input: inputFields},
 	});
 
-	return result.data.deleteNodeLabel as {stillCreatorLeft: boolean};
+	return result.data?.deleteNodeLabel as {stillCreatorLeft: boolean};
 };
