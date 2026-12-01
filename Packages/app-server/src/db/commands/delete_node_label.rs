@@ -3,13 +3,13 @@ use rust_shared::anyhow::{bail, ensure};
 use rust_shared::async_graphql::{InputObject, SimpleObject, ID, Object};
 use rust_shared::rust_macros::wrap_slow_macros;
 use rust_shared::tokio_postgres::Row;
-use rust_shared::{anyhow, async_graphql, serde_json, GQLError};
+use rust_shared::{anyhow, async_graphql, serde_json};
 use serde::Serialize;
 use crate::db::commands::_command::{command_boilerplate, gql_placeholder};
 use crate::db::general::permission_helpers::{assert_user_can_delete, is_user_admin};
 use crate::db::general::subtree_collector::params;
 use crate::db::users::User;
-use crate::utils::db::accessors::AccessorContext;
+use graphlink_rust::{AccessorContext, GQLError};
 use super::_command::{NoExtras};
 
 wrap_slow_macros! {

@@ -1,21 +1,17 @@
 use futures_util::{stream, Stream, TryFutureExt, TryStreamExt};
 use rust_shared::serde::{Deserialize, Serialize};
 use rust_shared::serde_json::json;
-use rust_shared::{async_graphql, GQLError};
+use rust_shared::async_graphql;
 use rust_shared::async_graphql::{Context, InputObject, Object, OutputType, Schema, SimpleObject, Subscription, ID};
 use rust_shared::anyhow::{self, Error};
 use rust_shared::tokio_postgres::{IsolationLevel, Row};
-use crate::utils::db::accessors::{get_db_entry, AccessorContext};
+use graphlink_rust::{get_db_entry, handle_generic_gql_collection_query, handle_generic_gql_doc_query, AccessorContext, DataAnchorFor1, FilterInput, GQLError, SubError};
 use crate::gql_set_impl;
-use crate::utils::db::filter::FilterInput;
-use crate::utils::db::generic_handlers::queries::{handle_generic_gql_collection_query, handle_generic_gql_doc_query};
 use crate::utils::db::pg_row_to_json::postgres_row_to_struct;
-use crate::utils::general::data_anchor::DataAnchorFor1;
 use crate::store::storage::get_app_state_from_gql_ctx;
 use crate::db::general::sign_in_::jwt_utils::try_get_user_jwt_data_from_gql_ctx;
 use super::general::sign_in_::jwt_utils::get_user_info_from_gql_ctx;
 use super::general::subtree_collector::params;
-use rust_shared::{SubError};
 use crate::utils::db::generic_handlers::subscriptions::{handle_generic_gql_collection_subscription, handle_generic_gql_doc_subscription, GQLSet};
 use rust_shared::rust_macros::wrap_slow_macros;
 
@@ -152,8 +148,8 @@ pub struct SubscriptionShard_NodeLabel;
 
 #[Subscription]
 impl SubscriptionShard_NodeLabel {
-    async fn nodeLabels<'a>(&self, ctx: &'a Context<'_>, filter: Option<FilterInput>) -> impl Stream<Item = Result<GQLSet_NodeLabel, SubError>> + 'a {
-        handle_generic_gql_collection_subscription::<NodeLabel, GQLSet_NodeLabel>(ctx, "nodeLabels", filter, None).await
+    async fn nodeLabels<'a>(&self, ctx: &'a Context<'_>, filter: Option<FilterInput>, cached_entry_hashes: Option<std::collections::HashMap<String, String>>) -> impl Stream<Item = Result<GQLSet_NodeLabel, SubError>> + 'a {
+        handle_generic_gql_collection_subscription::<NodeLabel, GQLSet_NodeLabel>(ctx, "nodeLabels", filter, cached_entry_hashes, None).await
     }
     async fn nodeLabel<'a>(&self, ctx: &'a Context<'_>, id: String) -> impl Stream<Item = Result<Option<NodeLabel>, SubError>> + 'a {
         handle_generic_gql_doc_subscription::<NodeLabel>(ctx, "nodeLabels", id).await
