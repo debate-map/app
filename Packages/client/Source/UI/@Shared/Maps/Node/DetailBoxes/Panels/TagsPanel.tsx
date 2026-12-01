@@ -144,7 +144,7 @@ export const LabelInputAndDropdown = ({initialLabel, onLabelInputChange, onLabel
 		    <Column>
 		        {searchResult == null ? (
 					// only showing this when search text is empty, btw we can also do this while typing but the user input is faster than fetching speed, so it would be a lot of flickering
-					label.length === 0 && <Row p={2} style={{justifyContent: "center", alignItems: "center", backgroundColor: "white", color: "black"}}>"Loading popular labels..."</Row>
+					label.length === 0 && <Row p={2} style={{justifyContent: "center", alignItems: "center", backgroundColor: "white", color: "black"}}>Loading popular labels...</Row>
 		        ) : (
 		            <ScrollView style={{maxHeight: 200, height: "100%"}}>
 						{
@@ -192,10 +192,12 @@ const LabelsPanel = observer_mgl(({node}: {node: NodeL3})=>{
 
 	const addLabel = async (label: string, fromTextInput: boolean)=>{
 		fromTextInput && setSaving(true);
-		await RunCommand_AddNodeLabel({nodeId: node.id, label});
-		const res = await fetchNodeLabels(node.id, null);
-		setFetchAllResults(res);
-		fromTextInput && setSaving(false);
+		try {
+			await RunCommand_AddNodeLabel({nodeId: node.id, label});
+		} finally {
+			fromTextInput && setSaving(false);
+			setFetchAllResults(await fetchNodeLabels(node.id, null));
+		}
 	};
 
 	const removeLabel = async (label: string, forAllCreators: boolean)=>{
@@ -211,7 +213,14 @@ const LabelsPanel = observer_mgl(({node}: {node: NodeL3})=>{
 			return newMap;
 		});
 
-		let res = await RunCommand_DeleteNodeLabel({nodeId: node.id, label, forAllCreators});
+		let res;
+		try {
+			res = await RunCommand_DeleteNodeLabel({nodeId: node.id, label, forAllCreators});
+		} catch (err) {
+			// the delete failed, so bring back what the server still has
+			setFetchAllResults(await fetchNodeLabels(node.id, null));
+			throw err;
+		}
 		if (!res.stillCreatorLeft){
 			setFetchAllResults(prev=>{
 				if (prev == null) return prev;
@@ -241,7 +250,7 @@ const LabelsPanel = observer_mgl(({node}: {node: NodeL3})=>{
 					}}/>}
 					{addLabelMode &&
 					<>
-						<LabelInputAndDropdown onLabelInputChange={label=>{setNewLabelText(label.toLowerCase())}} excludeLabelsInDropdown={new Set([...fetchAllResults.keys()])} />
+						<LabelInputAndDropdown onLabelInputChange={label=>{setNewLabelText(label.trim().toLowerCase())}} excludeLabelsInDropdown={new Set([...fetchAllResults.keys()])} />
 						<Button ml={5} p="3px 7px" text={saving ? "Saving..." : "Add"} enabled={newLabelText.trim().length > 0 && !fetchAllResults.get(newLabelText) && !saving} onClick={()=>{
 							addLabel(newLabelText, true);
 							setAddLabelMode(false);
