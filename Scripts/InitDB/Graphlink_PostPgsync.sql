@@ -69,7 +69,9 @@ CREATE INDEX IF NOT EXISTS node_access_idx ON app.nodes ("accessPolicy");
 
 CREATE INDEX IF NOT EXISTS node_tags_nodes_idx ON app."nodeTags" USING gin (nodes);
 
--- constraints: the c_accessPolicyTargets checks and subscriptions' unique key from Tables/*.sql, added only when missing
+CREATE INDEX IF NOT EXISTS "idx_node_labels__label" ON app."nodeLabels" ("label");
+
+-- constraints: the c_accessPolicyTargets checks and the subscriptions and nodeLabels unique keys from Tables/*.sql, added only when missing
 -- ==========
 
 DO $$ DECLARE t text; BEGIN
@@ -80,6 +82,9 @@ DO $$ DECLARE t text; BEGIN
 	END LOOP;
 	IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'subscriptions_uk_user_node' AND conrelid = 'app.subscriptions'::regclass) THEN
 		ALTER TABLE app.subscriptions ADD CONSTRAINT subscriptions_uk_user_node UNIQUE ("user", "node");
+	END IF;
+	IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'node_labels_unique' AND conrelid = 'app."nodeLabels"'::regclass) THEN
+		ALTER TABLE app."nodeLabels" ADD CONSTRAINT node_labels_unique UNIQUE ("nodeId", "label", "creator");
 	END IF;
 END $$;
 
@@ -117,7 +122,8 @@ DO $$ DECLARE fk record; BEGIN
 		('maps', 'fk @from(nodeAccessPolicy) @to(accessPolicies.id)', 'FOREIGN KEY ("nodeAccessPolicy") REFERENCES app.access_policies(id) DEFERRABLE'),
 		('nodeLinks', 'fk @from(parent) @to(nodes.id)', 'FOREIGN KEY (parent) REFERENCES app.nodes(id) DEFERRABLE'),
 		('maps', 'fk @from(rootNode) @to(nodes.id)', 'FOREIGN KEY ("rootNode") REFERENCES app.nodes(id) DEFERRABLE INITIALLY DEFERRED'),
-		('nodes', 'fk @from(rootNodeForMap) @to(maps.id)', 'FOREIGN KEY ("rootNodeForMap") REFERENCES app.maps(id) DEFERRABLE')
+		('nodes', 'fk @from(rootNodeForMap) @to(maps.id)', 'FOREIGN KEY ("rootNodeForMap") REFERENCES app.maps(id) DEFERRABLE'),
+		('nodeLabels', 'node_labels_node_fkey', 'FOREIGN KEY ("nodeId") REFERENCES app.nodes(id) ON DELETE CASCADE')
 	) AS v(tbl, name, def) LOOP
 		IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = fk.name AND conrelid = format('app.%I', fk.tbl)::regclass) THEN
 			EXECUTE format('ALTER TABLE app.%I ADD CONSTRAINT %I %s', fk.tbl, fk.name, fk.def);

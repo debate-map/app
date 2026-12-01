@@ -71,7 +71,7 @@ impl QueryShard_NodeLabel {
     async fn nodeLabels(&self, gql_ctx: &Context<'_>, filter: NodeLabelsInput) -> Result<Vec<NodeLabelExt>, GQLError> {
         let limit = filter.limit;
         let mut anchor = DataAnchorFor1::empty();
-        let ctx = AccessorContext::new_read_base(&mut anchor, Some(gql_ctx), &get_app_state_from_gql_ctx(gql_ctx).db_pool, try_get_user_jwt_data_from_gql_ctx(gql_ctx).await?, false, IsolationLevel::ReadCommitted).await?;
+        let ctx = AccessorContext::new_read_base(&mut anchor, Some(gql_ctx), &get_app_state_from_gql_ctx(gql_ctx).db_pool, try_get_user_jwt_data_from_gql_ctx(gql_ctx).await?, true, IsolationLevel::ReadCommitted).await?;
 
         // we only use actor information to determine whether they're the creator of a label or not(when a node_id is provided),
         // but this isn't crucial information, if it's being accessed publicly, we can put out the actor as empty string

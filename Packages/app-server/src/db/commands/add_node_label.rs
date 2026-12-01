@@ -41,8 +41,8 @@ pub async fn add_node_label(ctx: &AccessorContext<'_>, actor: &User, _is_root: b
                 SELECT 1 FROM app."nodes" WHERE "id" = $2 FOR SHARE
             ),
             ins AS (
-                INSERT INTO app."nodeLabels" ("id", "nodeId", "label", "createdAt", "creator")
-                SELECT $1, $2, $3, $4, $5
+                INSERT INTO app."nodeLabels" ("data")
+                SELECT jsonb_build_object('id', $1::text, 'nodeId', $2::text, 'label', $3::text, 'createdAt', $4::bigint, 'creator', $5::text)
                 FROM n
                 ON CONFLICT ("nodeId","label","creator") DO NOTHING
                 RETURNING 1
