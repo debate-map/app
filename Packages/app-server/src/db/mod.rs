@@ -123,6 +123,7 @@ pub mod node_phrasings;
 pub mod node_ratings;
 pub mod node_revisions;
 pub mod node_tags;
+pub mod node_labels;
 pub mod nodes;
 pub mod notifications;
 pub mod shares;
