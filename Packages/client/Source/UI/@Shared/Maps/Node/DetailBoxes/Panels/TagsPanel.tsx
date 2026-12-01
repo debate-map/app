@@ -98,7 +98,6 @@ export type LabelInputAndDropdown_Props = {
 }
 
 export const LabelInputAndDropdown = ({initialLabel, onLabelInputChange, onLabelSelect, excludeLabelsInDropdown}: LabelInputAndDropdown_Props) => {
-    const [fetchingLabels, setFetchingLabels] = useState(false);
 	const [searchResult, setSearchResult] = useState<Map<string, NodeLabel>|n>(null);
 
 	const dropDownRef = useRef<DropDown>(null);
@@ -114,15 +113,10 @@ export const LabelInputAndDropdown = ({initialLabel, onLabelInputChange, onLabel
 		debounceRef.current && clearTimeout(debounceRef.current);
 	    debounceRef.current = setTimeout(async () => {
 	        const id = ++reqIdRef.current;
-	        setFetchingLabels(true);
-	        try {
-	            const res = await fetchNodeLabels(null, text);
-				// we'll ignore stale response
-	            if (id !== reqIdRef.current) return;
-	            setSearchResult(res);
-	        } finally {
-	            if (id === reqIdRef.current) setFetchingLabels(false);
-	        }
+	        const res = await fetchNodeLabels(null, text);
+			// we'll ignore stale response
+	        if (id !== reqIdRef.current) return;
+	        setSearchResult(res);
 	    }, 250);
 	};
 
