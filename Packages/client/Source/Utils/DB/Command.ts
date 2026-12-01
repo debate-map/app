@@ -255,3 +255,40 @@ export function RunCommand_DeleteSubtree(inputFields: {mapId?: string|n, rootNod
 		});
 	});
 }
+
+export type AddNodeLabelInput = {
+	nodeId: string,
+	label: string,
+}
+
+export type DeleteNodeLabelInput = {
+	nodeId: string,
+	label: string,
+	forAllCreators: boolean,
+};
+
+export const RunCommand_AddNodeLabel = async (inputFields: AddNodeLabelInput)=>{
+	const result = await apolloClient.mutate({
+		mutation: gql`
+			mutation($input: AddNodeLabelInput!) {
+				addNodeLabel(input: $input) { inserted }
+			}
+		`,
+		variables: {input: inputFields},
+	});
+
+	return result.data.addNodeLabel as {inserted: boolean};
+};
+
+export const RunCommand_DeleteNodeLabel = async (inputFields: DeleteNodeLabelInput)=>{
+	const result = await apolloClient.mutate({
+		mutation: gql`
+			mutation($input: DeleteNodeLabelInput!) {
+				deleteNodeLabel(input: $input) { stillCreatorLeft }
+			}
+		`,
+		variables: {input: inputFields},
+	});
+
+	return result.data.deleteNodeLabel as {stillCreatorLeft: boolean};
+};
