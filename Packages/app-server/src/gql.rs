@@ -52,6 +52,8 @@ use crate::db::commands::update_timeline::MutationShard_UpdateTimeline;
 use crate::db::commands::update_timeline_step::MutationShard_UpdateTimelineStep;
 use crate::db::commands::update_user::MutationShard_UpdateUser;
 use crate::db::commands::update_user_hidden::MutationShard_UpdateUserHidden;
+use crate::db::commands::add_node_label::MutationShard_AddNodeLabel;
+use crate::db::commands::delete_node_label::MutationShard_DeleteNodeLabel;
 use crate::db::feedback_proposals::{QueryShard_Proposal, SubscriptionShard_Proposal};
 use crate::db::feedback_user_infos::{QueryShard_UserInfo, SubscriptionShard_UserInfo};
 use crate::db::general::backups::QueryShard_General_Backups;
@@ -78,6 +80,7 @@ use crate::db::timeline_steps::{QueryShard_TimelineStep, SubscriptionShard_Timel
 use crate::db::timelines::{QueryShard_Timeline, SubscriptionShard_Timeline};
 use crate::db::user_hiddens::{QueryShard_UserHidden, SubscriptionShard_UserHidden};
 use crate::db::users::{QueryShard_User, SubscriptionShard_User};
+use crate::db::node_labels::{QueryShard_NodeLabel, SubscriptionShard_NodeLabel};
 use crate::router::route_path;
 use crate::store::live_queries::LQStorageArc;
 use crate::store::storage::AppStateArc;
@@ -136,7 +139,7 @@ wrap_slow_macros! {
 
 #[derive(MergedObject, Default)]
 pub struct QueryRoot(
-	QueryShard_General, QueryShard_General_Backups, QueryShard_General_Subtree, QueryShard_General_Subtree_Old, QueryShard_General_Search, QueryShard_General_TrustedOperators,
+	QueryShard_General, QueryShard_General_Backups, QueryShard_General_Subtree, QueryShard_General_Subtree_Old, QueryShard_General_Search, QueryShard_General_TrustedOperators, QueryShard_NodeLabel,
 	// table-specific
 	QueryShard_User, QueryShard_UserHidden,
 	QueryShard_GlobalData,
@@ -176,6 +179,8 @@ pub struct MutationRoot(
 	MutationShard_SetNodeIsMultiPremiseArgument, MutationShard_SetNodeRating, MutationShard_SetUserFollowData,
 	MutationShard_TransferNodes,
 	MutationShard_UpdateNode, MutationShard_UpdateUser, MutationShard_UpdateUserHidden,
+    MutationShard_AddNodeLabel,
+    MutationShard_DeleteNodeLabel
 );
 
 #[derive(MergedSubscription, Default)]
@@ -196,6 +201,7 @@ pub struct SubscriptionRoot(
 	SubscriptionShard_Proposal,
 	SubscriptionShard_UserInfo,
 	SubscriptionShard_Node, SubscriptionShard_NodeLink, SubscriptionShard_NodeEdit, SubscriptionShard_NodePhrasing, SubscriptionShard_NodeRating, SubscriptionShard_NodeRevision, SubscriptionShard_NodeTag,
+    SubscriptionShard_NodeLabel,
 	SubscriptionShard_Share,
 );
 

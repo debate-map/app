@@ -129,6 +129,9 @@ pub fn set_up_graphlink_rust(on_monitor_event: fn(MonitorEvent)) {
 		table_defs.push(TableDef::new3("notifications", or(RLS::UserIsAdmin, RLS::UserMatchesX("user".o())), vec![
 			co2("user", "text"), co2("commandRun", "text"), co3("readTime", "bigint", true),
 		]));
+		table_defs.push(TableDef::new3("nodeLabels", or(RLS::UserIsAdmin, RLS::UserMatchesX("creator".o())), vec![
+			co2("nodeId", "text"), co2("label", "text"), co2("createdAt", "bigint"), co2("creator", "text"),
+		]));
 	}
 
 	initialize_config(graphlink_rust::Config {
