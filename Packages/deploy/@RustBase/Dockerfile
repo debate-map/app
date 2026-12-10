@@ -5,8 +5,8 @@
 
 	#FROM instrumentisto/rust:nightly-bullseye-2025-06-09
 
-	# instrumentisto stopped publishing nightly images in 2026-04, so use the official image for rustup and let rust-toolchain.toml pick the nightly
-	FROM rust:1.100.0-trixie
+	# NOTE: sync with version in rust-toolchain.toml
+	FROM rustlang/rust:nightly-trixie-2026-12-10
 # ----------
 
 # generic env-var for code to know if its running as part of a Dockerfile
