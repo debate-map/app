@@ -1,5 +1,5 @@
 use crate::anyhow::Error;
-use crate::async_graphql::{async_stream, scalar, Context, EmptySubscription, InputObject, Object, OutputType, Result, Schema, SimpleObject, Subscription, ID};
+use crate::async_graphql::{scalar, Context, EmptySubscription, InputObject, Object, OutputType, Result, Schema, SimpleObject, Subscription, ID};
 use crate::rust_macros::wrap_slow_macros;
 use crate::serde::{Deserialize, Serialize};
 use crate::serde_json::json;
@@ -102,10 +102,10 @@ impl ListChange<User> for ListChange_User {
 
 #[derive(Default)] pub struct SubscriptionShard_User;
 #[Subscription] impl SubscriptionShard_User {
-	async fn users<'a>(&self, ctx: &'a Context<'_>, filter: Option<FilterInput>, cached_entry_hashes: Option<HashMap<String, String>>) -> impl Stream<Item = Result<ListChange_User, SubError>> + 'a {
+	async fn users<'a>(&self, ctx: &'a Context<'_>, filter: Option<FilterInput>, cached_entry_hashes: Option<HashMap<String, String>>) -> impl Stream<Item = Result<ListChange_User, SubError>> + 'a + use<'a> {
 		handle_generic_gql_collection_subscription::<User, ListChange_User>(ctx, "users", filter, cached_entry_hashes, None).await
 	}
-	async fn user<'a>(&self, ctx: &'a Context<'_>, id: String) -> impl Stream<Item = Result<Option<User>, SubError>> + 'a {
+	async fn user<'a>(&self, ctx: &'a Context<'_>, id: String) -> impl Stream<Item = Result<Option<User>, SubError>> + 'a + use<'a> {
 		handle_generic_gql_doc_subscription::<User>(ctx, "users", id).await
 	}
 }

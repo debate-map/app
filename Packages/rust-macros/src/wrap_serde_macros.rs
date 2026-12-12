@@ -1,7 +1,7 @@
 use proc_macro2::{Ident, Span, TokenStream, TokenTree};
 use std::{env, str::FromStr};
 
-use crate::utils::{remove_token_sequences_for_macros, replace_token_sequences_matching, Slot};
+use crate::utils::{Slot, remove_token_sequences_for_macros, replace_token_sequences_matching};
 
 // test-approach, of just stripping all the async-graphql macros for cargo-check (since presumably not needed at that point)
 // ==========

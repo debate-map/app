@@ -1,18 +1,9 @@
-#![feature(let_chains)]
 //#![feature(unsized_locals)]
 //#![feature(unsized_fn_params)]
 //#![feature(integer_atomics, const_fn_trait_bound)] // needed for mem_alloc.rs
 //#![feature(box_patterns)]
 //#![feature(fn_traits)]
-// needed atm for GQLError (see TODO.rs)
-#![feature(auto_traits)]
-#![feature(negative_impls)]
-#![feature(try_blocks)]
 #![recursion_limit = "512"]
-// for lock-chain checks
-#![allow(incomplete_features)]
-#![feature(adt_const_params)]
-#![feature(generic_const_exprs)]
 // sync among all rust crates
 #![warn(clippy::all, clippy::pedantic, clippy::cargo)]
 #![allow(
@@ -35,13 +26,13 @@
 )]
 #![feature(stmt_expr_attributes)] // allow attributes on expressions, eg. for disabling rustfmt per-expression
 
+use graphlink_rust::DataAnchorFor1;
+use graphlink_rust::links::pgstream::db_live_cache::start_db_live_cache;
+use graphlink_rust::links::pgstream::pgstream::start_pgstream_client_with_restart;
 use rust_shared::{
-	domains::{get_env, DomainsConstants},
+	domains::{DomainsConstants, get_env},
 	sentry, tokio,
 };
-use graphlink_rust::links::pgstream::pgstream::start_pgstream_client_with_restart;
-use graphlink_rust::links::pgstream::db_live_cache::start_db_live_cache;
-use graphlink_rust::DataAnchorFor1;
 use store::storage::AppStateArc;
 use tracing::error;
 
@@ -59,8 +50,8 @@ mod store;
 mod utils;
 // files
 mod globals;
-mod graphlink_config;
 mod gql;
+mod graphlink_config;
 mod router;
 
 //#[tokio::main(flavor = "multi_thread", worker_threads = 7)]

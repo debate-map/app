@@ -12,7 +12,6 @@ use crate::{
 };
 use crate::{
 	async_graphql::{
-		async_stream::{self, stream},
 		parser::types::Field,
 		Object, OutputType, Positioned, Result,
 	},

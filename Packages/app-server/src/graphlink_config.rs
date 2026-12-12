@@ -2,11 +2,11 @@
 // don't list `id` or `extras`: the crate adds/owns them; columns come from `data`, so no DEFAULTs
 // user_hiddens / access_policies: the crate hard-codes these names
 
-use graphlink_rust::{co2, co3, initialize_config, AppStateArc, GetServerURL_Options as GL_GetServerURL_Options, MonitorEvent, ServerPod as GL_ServerPod, TableDef, RLS};
-use graphlink_rust::{is_prod, ToOwnedV};
+use graphlink_rust::{AppStateArc, GetServerURL_Options as GL_GetServerURL_Options, MonitorEvent, RLS, ServerPod as GL_ServerPod, TableDef, co2, co3, initialize_config};
+use graphlink_rust::{ToOwnedV, is_prod};
 use rust_shared::anyhow::Error;
 use rust_shared::db_constants::{SYSTEM_USER_EMAIL, SYSTEM_USER_ID};
-use rust_shared::domains::{get_server_url, GetServerURL_Options, ServerPod};
+use rust_shared::domains::{GetServerURL_Options, ServerPod, get_server_url};
 use rust_shared::utils::auth::jwt_utils_base::JWT_K8S_SECRET_NAME;
 
 // graphlink declares its own ServerPod/GetServerURL_Options (same shape as rust_shared's), so bridge them to debate-map's real get_server_url
@@ -18,7 +18,12 @@ fn get_server_url_for_graphlink(server_pod: GL_ServerPod, subpath: &str, opts: G
 		GL_ServerPod::Grafana => ServerPod::Grafana,
 		GL_ServerPod::Pyroscope => ServerPod::Pyroscope,
 	};
-	let opts = GetServerURL_Options { claimed_client_url: opts.claimed_client_url, restrict_to_recognized_hosts: opts.restrict_to_recognized_hosts, force_localhost: opts.force_localhost, force_https: opts.force_https };
+	let opts = GetServerURL_Options {
+		claimed_client_url: opts.claimed_client_url,
+		restrict_to_recognized_hosts: opts.restrict_to_recognized_hosts,
+		force_localhost: opts.force_localhost,
+		force_https: opts.force_https,
+	};
 	get_server_url(server_pod, subpath, opts)
 }
 
@@ -161,7 +166,8 @@ pub async fn run_post_pgsync_sql(app_state: &AppStateArc) -> Result<(), Error> {
 		include_str!("../../../Scripts/InitDB/Funcs/GraphTraversal.sql"),
 		include_str!("../../../Scripts/InitDB/Graphlink_PostPgsync.sql"),
 		include_str!("../../../Scripts/InitDB/Funcs/Search.sql"), // reads the views, and local_search calls descendants2, so it goes last
-	].join("\n");
+	]
+	.join("\n");
 	let mut client = app_state.db_pool.get().await?;
 	let tx = client.transaction().await?; // all or nothing; dropping it on error rolls back
 	tx.batch_execute(&format!("SET LOCAL search_path TO app;\n{sql}")).await?; // the files expect search_path = app, as InitDB sets it

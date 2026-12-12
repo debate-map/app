@@ -1,35 +1,36 @@
 use std::fmt::{Display, Formatter};
 
-use futures_util::{pin_mut, Stream, StreamExt};
-use graphlink_rust::{new_uuid_v4_as_b64, time_since_epoch_ms_i64, to_sub_err, AccessorContext, DataAnchorFor1, GQLError, OrderKey, SubError, ToOwnedV};
-use rust_shared::anyhow::{anyhow, ensure, Context, Error};
+use futures_util::{Stream, StreamExt, pin_mut};
+use graphlink_rust::{AccessorContext, DataAnchorFor1, GQLError, OrderKey, SubError, ToOwnedV, new_uuid_v4_as_b64, time_since_epoch_ms_i64, to_sub_err};
+use rust_shared::anyhow::{Context, Error, anyhow, ensure};
 use rust_shared::async_graphql::Object;
-use rust_shared::async_graphql::{async_stream, InputObject, SimpleObject, Subscription, ID};
+use rust_shared::async_graphql::{ID, InputObject, SimpleObject, Subscription};
+use rust_shared::async_stream;
 use rust_shared::db_constants::SYSTEM_USER_ID;
 use rust_shared::indexmap::map;
 use rust_shared::rust_macros::wrap_slow_macros;
 use rust_shared::serde::{Deserialize, Serialize};
-use rust_shared::serde_json::{json, Value};
+use rust_shared::serde_json::{Value, json};
 use rust_shared::utils::type_aliases::{FReceiver, FSender, JSONValue};
 use rust_shared::{anyhow, async_graphql, flume, serde_json};
 use tracing::{info, warn};
 
 use crate::db::commands::_command::command_boilerplate;
 use crate::db::commands::add_child_node::AddChildNodeExtras;
-use crate::db::commands::add_map::{add_map, AddMapInput};
+use crate::db::commands::add_map::{AddMapInput, add_map};
 use crate::db::general::sign_in_::jwt_utils::{get_user_info_from_gql_ctx, resolve_jwt_to_user_info};
-use crate::db::maps::{get_map, MapInput};
-use crate::db::node_links::{get_node_links, ChildGroup, NodeLinkInput};
-use crate::db::node_phrasings::{get_first_non_empty_text_in_phrasing, get_first_non_empty_text_in_phrasing_embedded, NodePhrasing_Embedded};
-use crate::db::node_revisions::{get_node_revision, NodeRevision, NodeRevisionInput};
+use crate::db::maps::{MapInput, get_map};
+use crate::db::node_links::{ChildGroup, NodeLinkInput, get_node_links};
+use crate::db::node_phrasings::{NodePhrasing_Embedded, get_first_non_empty_text_in_phrasing, get_first_non_empty_text_in_phrasing_embedded};
+use crate::db::node_revisions::{NodeRevision, NodeRevisionInput, get_node_revision};
 use crate::db::nodes::{get_node, get_node_children};
 use crate::db::nodes_::_node::{Node, NodeInput};
 use crate::db::nodes_::_node_type::NodeType;
 use crate::db::users::User;
 
-use super::super::_command::{tbd, upsert_db_entry_by_id_for_struct, NoExtras};
+use super::super::_command::{NoExtras, tbd, upsert_db_entry_by_id_for_struct};
 use super::super::_shared::add_node::add_node;
-use super::super::add_child_node::{add_child_node, AddChildNodeInput};
+use super::super::add_child_node::{AddChildNodeInput, add_child_node};
 
 wrap_slow_macros! {
 
@@ -37,7 +38,7 @@ wrap_slow_macros! {
 pub struct SubscriptionShard_CloneMapSpecial;
 #[Subscription]
 impl SubscriptionShard_CloneMapSpecial {
-	async fn clone_map_special<'a>(&self, gql_ctx: &'a async_graphql::Context<'a>, input: CloneMapSpecialInput, only_validate: Option<bool>) -> impl Stream<Item = Result<CloneMapSpecialResult, SubError>> + 'a {
+	async fn clone_map_special<'a>(&self, gql_ctx: &'a async_graphql::Context<'a>, input: CloneMapSpecialInput, only_validate: Option<bool>) -> impl Stream<Item = Result<CloneMapSpecialResult, SubError>> + 'a + use<'a> {
 		let base_stream = async_stream::stream! {
 			let mut anchor = DataAnchorFor1::empty(); // holds pg-client
 			let ctx = AccessorContext::new_write_advanced(&mut anchor, gql_ctx, false, Some(false)).await.map_err(to_sub_err)?;

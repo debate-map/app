@@ -11,7 +11,7 @@ use rust_shared::serde_json::{self, json};
 use rust_shared::tokio::{self, time};
 use rust_shared::tokio_tungstenite::{
 	connect_async,
-	tungstenite::{connect, Message},
+	tungstenite::{Message, connect},
 };
 use rust_shared::url::Url;
 use rust_shared::utils::type_aliases::JSONValue;
@@ -19,9 +19,9 @@ use rust_shared::uuid::Uuid;
 use tracing::{debug, error, info, trace};
 
 use crate::{
+	GeneralMessage,
 	store::storage::{AppStateArc, LQInstance_Partial},
 	utils::type_aliases::ABSender,
-	GeneralMessage,
 };
 
 pub async fn connect_to_app_server(app_state: AppStateArc, sender: ABSender<GeneralMessage>) {
@@ -29,7 +29,7 @@ pub async fn connect_to_app_server(app_state: AppStateArc, sender: ABSender<Gene
 		tokio::time::sleep(Duration::from_secs(5)).await;
 
 		let url = Url::parse("ws://dm-app-server.default.svc.cluster.local:5110/monitor-backend-link").unwrap();
-		let connect_attempt_fut = connect_async(url);
+		let connect_attempt_fut = connect_async(url.as_str());
 		let (mut socket, response) = match time::timeout(Duration::from_secs(3), connect_attempt_fut).await {
 			// if timeout happens, just ignore (there might have been local network glitch or something)
 			Err(_err) => {

@@ -3,9 +3,10 @@
 # ----------
 	#FROM rust:1.65.0-bullseye
 
-	# use the instrumentisto mirror of rust-nightly, so we can pin to a specific build (avoiding a rebuild of the whole build-chain every 24hrs, when the regular rust-nightly image gets re-pushed)
-	# NOTE: sync with version in rust-toolchain.toml (and entry in Tiltfile [edit: this part seems outdated?])
-	FROM instrumentisto/rust:nightly-bullseye-2025-06-09
+	#FROM instrumentisto/rust:nightly-bullseye-2025-06-09
+
+	# NOTE: sync with version in rust-toolchain.toml
+	FROM rustlang/rust:nightly-trixie-2026-12-10
 # ----------
 
 # generic env-var for code to know if its running as part of a Dockerfile
@@ -61,7 +62,7 @@ WORKDIR /dm_repo
 
 # copy rust-toolchain.toml, and install the version of cargo specified
 COPY rust-toolchain.toml rust-toolchain.toml
-RUN USER=root rustup show
+RUN USER=root rustup toolchain install
 
 # copy the cargo config file, which sets the compilation profile and linker configs
 COPY .cargo/config.toml .cargo/config.toml

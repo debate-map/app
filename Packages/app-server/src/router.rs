@@ -1,11 +1,11 @@
 use axum::{
+	Router,
 	http::header::{AUTHORIZATION, CONTENT_TYPE},
 	middleware,
 	response::Html,
 	routing::get,
-	Router,
 };
-use graphlink_rust::{k8s_env, AccessorContext, DataAnchorFor1};
+use graphlink_rust::{AccessorContext, DataAnchorFor1, k8s_env};
 use rust_shared::anyhow::Error;
 use rust_shared::hyper::{Method, Request};
 use rust_shared::{
@@ -29,7 +29,7 @@ use tracing_subscriber::{self, Layer};
 
 use crate::{
 	db::general::{sign_in, sign_in_::jwt_utils::resolve_jwt_to_user_info},
-	globals::{set_up_globals, GLOBAL},
+	globals::{GLOBAL, set_up_globals},
 	gql::{self, get_gql_data_from_http_request},
 	links::monitor_backend_link::{http_response_of_bad_gateway_for_non_pod_caller, is_addr_from_pod, monitor_backend_link_handle_ws_upgrade},
 	store::storage::{AppState, AppStateArc},

@@ -40,7 +40,7 @@ pub fn start_db_live_cache(app_state: AppStateArc) {
 			if let Result::<(), Error>::Err(err) = try {
 				loop {
 					let next_stream_result = stream.next().await.ok_or(anyhow!("Stream unexpectedly ended."))?;
-					apply_list_change(&mut users_by_id, next_stream_result?.core, |a| a.id.to_string());
+					apply_list_change(&mut users_by_id, next_stream_result.map_err(Error::from)?.core, |a| a.id.to_string());
 					// for now, we must filter to admin users here, because live-query system doesn't support matching on jsonb subfields yet
 					let admin_users = users_by_id.values().filter(|a| a.permissionGroups.admin).collect_vec();
 
@@ -66,7 +66,7 @@ pub fn start_db_live_cache(app_state: AppStateArc) {
 			if let Result::<(), Error>::Err(err) = try {
 				loop {
 					let next_stream_result = stream.next().await.ok_or(anyhow!("Stream unexpectedly ended."))?;
-					apply_list_change(&mut access_policies_map, next_stream_result?.core, |a| a.id.to_string());
+					apply_list_change(&mut access_policies_map, next_stream_result.map_err(Error::from)?.core, |a| a.id.to_string());
 
 					let mut cache = ACCESS_POLICIES_CACHE.lock().map_err(to_anyhow)?;
 					*cache = access_policies_map.clone();

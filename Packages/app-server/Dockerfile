@@ -70,15 +70,17 @@ RUN mkdir -p ./kgetOutput_buildTime && (cp cargo-timing.html ./kgetOutput_buildT
 	#FROM debian@sha256:f6e5cbc7eaaa232ae1db675d83eabfffdabeb9054515c15c2fb510da6bc618a7
 	# use debian v12 (bookworm), because that is what our linker (mold) was built on [mold only has releases for debian v12+], which makes the produced binary require it as well
 	#FROM debian:bookworm-slim@sha256:5007b106fd828d768975b21cfdcecb51a8eeea9aab815a9e4a169acde464fb89
-	FROM debian:bookworm-20221114-slim
+	#FROM debian:bookworm-20221114-slim
+	# use debian v13 (trixie), same as the rust base image, since the binary needs a glibc at least as new as the one it was built with
+	FROM debian:trixie-20261123-slim
 	ARG ENVIRONMENT
 # ----------
 
 WORKDIR /dm_repo/Packages/app-server
 ENV ENVIRONMENT=$ENVIRONMENT
 
-# temp (for ssl connections; will look for cleaner way soon)
-#RUN apt-get update && apt-get install -y ca-certificates
+# system ca certs; sentry and reqwest now check https certs against the os store instead of a built in list, and the slim image ships without one
+RUN apt-get update && apt-get install -y ca-certificates && rm -rf /var/lib/apt/lists/*
 
 # add postgres-client; this is needed for app-server to run `db_dump`, for its `getDBDump` endpoint # edit: hit issues; going the k8s "pods/exec" route instead
 # RUN echo "deb http://apt.postgresql.org/pub/repos/apt/ $(lsb_release -cs)-pgdg main" >>  /etc/apt/sources.list.d/pgdg.list

@@ -1,8 +1,8 @@
-use futures_util::{stream, Stream, TryFutureExt};
-use graphlink_rust::{get_db_entries, get_db_entry, handle_generic_gql_collection_query, handle_generic_gql_doc_query, should_be_unreachable, to_anyhow, AccessorContext, FilterInput, GQLError, OrderKey, SubError, ToOwnedV};
-use rust_shared::anyhow::{anyhow, ensure, Error};
+use futures_util::{Stream, TryFutureExt, stream};
+use graphlink_rust::{AccessorContext, FilterInput, GQLError, OrderKey, SubError, ToOwnedV, get_db_entries, get_db_entry, handle_generic_gql_collection_query, handle_generic_gql_doc_query, should_be_unreachable, to_anyhow};
+use rust_shared::anyhow::{Error, anyhow, ensure};
 use rust_shared::async_graphql::{self, Enum};
-use rust_shared::async_graphql::{Context, InputObject, Object, OutputType, Schema, SimpleObject, Subscription, ID};
+use rust_shared::async_graphql::{Context, ID, InputObject, Object, OutputType, Schema, SimpleObject, Subscription};
 use rust_shared::once_cell::sync::Lazy;
 use rust_shared::rust_macros::wrap_slow_macros;
 use rust_shared::serde;
@@ -13,7 +13,7 @@ use rust_shared::tokio_postgres::{Client, Row};
 use rust_shared::utils::type_aliases::JSONValue;
 
 use crate::gql_set_impl;
-use crate::utils::db::generic_handlers::subscriptions::{handle_generic_gql_collection_subscription, handle_generic_gql_doc_subscription, GQLSet};
+use crate::utils::db::generic_handlers::subscriptions::{GQLSet, handle_generic_gql_collection_subscription, handle_generic_gql_doc_subscription};
 
 use super::_shared::access_policy_target::AccessPolicyTarget;
 use super::commands::_command::{CanNullOrOmit, CanOmit};
@@ -160,10 +160,10 @@ gql_set_impl!(NodeLink);
 
 #[derive(Default)] pub struct SubscriptionShard_NodeLink;
 #[Subscription] impl SubscriptionShard_NodeLink {
-	async fn nodeLinks<'a>(&self, ctx: &'a Context<'_>, filter: Option<FilterInput>, cached_entry_hashes: Option<std::collections::HashMap<String, String>>) -> impl Stream<Item = Result<GQLSet_NodeLink, SubError>> + 'a {
+	async fn nodeLinks<'a>(&self, ctx: &'a Context<'_>, filter: Option<FilterInput>, cached_entry_hashes: Option<std::collections::HashMap<String, String>>) -> impl Stream<Item = Result<GQLSet_NodeLink, SubError>> + 'a + use<'a> {
 		handle_generic_gql_collection_subscription::<NodeLink, GQLSet_NodeLink>(ctx, "nodeLinks", filter, cached_entry_hashes, None).await
 	}
-	async fn nodeLink<'a>(&self, ctx: &'a Context<'_>, id: String) -> impl Stream<Item = Result<Option<NodeLink>, SubError>> + 'a {
+	async fn nodeLink<'a>(&self, ctx: &'a Context<'_>, id: String) -> impl Stream<Item = Result<Option<NodeLink>, SubError>> + 'a + use<'a> {
 		handle_generic_gql_doc_subscription::<NodeLink>(ctx, "nodeLinks", id).await
 	}
 }

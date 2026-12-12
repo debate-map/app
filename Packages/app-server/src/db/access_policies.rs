@@ -1,9 +1,9 @@
 use std::panic;
 
-use futures_util::{stream, Stream, TryFutureExt};
-use graphlink_rust::{get_db_entries, get_db_entry, handle_generic_gql_collection_query, handle_generic_gql_doc_query, AccessorContext, FilterInput, GQLError, QueryFilter, SubError};
-use rust_shared::anyhow::{anyhow, Error};
-use rust_shared::async_graphql::{Context, InputObject, Object, OutputType, Schema, SimpleObject, Subscription, ID};
+use futures_util::{Stream, TryFutureExt, stream};
+use graphlink_rust::{AccessorContext, FilterInput, GQLError, QueryFilter, SubError, get_db_entries, get_db_entry, handle_generic_gql_collection_query, handle_generic_gql_doc_query};
+use rust_shared::anyhow::{Error, anyhow};
+use rust_shared::async_graphql::{Context, ID, InputObject, Object, OutputType, Schema, SimpleObject, Subscription};
 use rust_shared::db_constants::SYSTEM_USER_ID;
 use rust_shared::indexmap::IndexMap;
 use rust_shared::rust_macros::{self, wrap_slow_macros};
@@ -15,7 +15,7 @@ use rust_shared::utils::type_aliases::JSONValue;
 use rust_shared::{async_graphql, serde, serde_json};
 
 use crate::gql_set_impl;
-use crate::utils::db::generic_handlers::subscriptions::{handle_generic_gql_collection_subscription, handle_generic_gql_doc_subscription, GQLSet};
+use crate::utils::db::generic_handlers::subscriptions::{GQLSet, handle_generic_gql_collection_subscription, handle_generic_gql_doc_subscription};
 
 use super::access_policies_::_access_policy::AccessPolicy;
 use super::commands::_command::CanOmit;
@@ -57,10 +57,10 @@ gql_set_impl!(AccessPolicy);
 
 #[derive(Default)] pub struct SubscriptionShard_AccessPolicy;
 #[Subscription] impl SubscriptionShard_AccessPolicy {
-	async fn accessPolicies<'a>(&self, ctx: &'a Context<'_>, filter: Option<FilterInput>, cached_entry_hashes: Option<std::collections::HashMap<String, String>>) -> impl Stream<Item = Result<GQLSet_AccessPolicy, SubError>> + 'a {
+	async fn accessPolicies<'a>(&self, ctx: &'a Context<'_>, filter: Option<FilterInput>, cached_entry_hashes: Option<std::collections::HashMap<String, String>>) -> impl Stream<Item = Result<GQLSet_AccessPolicy, SubError>> + 'a + use<'a> {
 		handle_generic_gql_collection_subscription::<AccessPolicy, GQLSet_AccessPolicy>(ctx, "access_policies", filter, cached_entry_hashes, None).await
 	}
-	async fn accessPolicy<'a>(&self, ctx: &'a Context<'_>, id: String) -> impl Stream<Item = Result<Option<AccessPolicy>, SubError>> + 'a {
+	async fn accessPolicy<'a>(&self, ctx: &'a Context<'_>, id: String) -> impl Stream<Item = Result<Option<AccessPolicy>, SubError>> + 'a + use<'a> {
 		handle_generic_gql_doc_subscription::<AccessPolicy>(ctx, "access_policies", id).await
 	}
 }

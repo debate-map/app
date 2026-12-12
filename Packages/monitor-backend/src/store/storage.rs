@@ -1,15 +1,15 @@
 use axum::{
-	http::{header::CONTENT_TYPE, Method},
+	Router,
+	http::{Method, header::CONTENT_TYPE},
 	response::Html,
 	routing::{any_service, get, get_service, post},
-	Router,
 };
 use graphlink_rust::MtxData;
-use rust_shared::flume::{unbounded, Receiver, Sender};
+use rust_shared::flume::{Receiver, Sender, unbounded};
 use rust_shared::hyper::{
+	Request, Response, StatusCode, Uri,
 	header::{self, FORWARDED},
 	service::service_fn,
-	Request, Response, StatusCode, Uri,
 };
 use rust_shared::indexmap::IndexMap;
 use rust_shared::rust_macros::wrap_slow_macros;
@@ -17,7 +17,7 @@ use rust_shared::serde::{Deserialize, Serialize};
 use rust_shared::serde_json::Serializer;
 use rust_shared::tokio::{
 	runtime::Runtime,
-	sync::{broadcast, Mutex, RwLock},
+	sync::{Mutex, RwLock, broadcast},
 };
 use rust_shared::uuid::Uuid;
 use rust_shared::{

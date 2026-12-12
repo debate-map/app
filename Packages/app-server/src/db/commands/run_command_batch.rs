@@ -2,23 +2,24 @@ use std::fmt::{Display, Formatter};
 
 use futures_util::Stream;
 use futures_util::StreamExt;
-use graphlink_rust::{new_uuid_v4_as_b64, time_since_epoch_ms_i64, to_anyhow, to_json_value_for_borrowed_obj, to_sub_err, trigger_deferred_constraints, AccessorContext, DataAnchorFor1, GQLError, SubError, ToOwnedV};
-use rust_shared::anyhow::{anyhow, bail, ensure, Context, Error};
+use graphlink_rust::{AccessorContext, DataAnchorFor1, GQLError, SubError, ToOwnedV, new_uuid_v4_as_b64, time_since_epoch_ms_i64, to_anyhow, to_json_value_for_borrowed_obj, to_sub_err, trigger_deferred_constraints};
+use rust_shared::anyhow::{Context, Error, anyhow, bail, ensure};
 use rust_shared::async_graphql::Object;
-use rust_shared::async_graphql::{async_stream, InputObject, SimpleObject, Subscription, ID};
+use rust_shared::async_graphql::{ID, InputObject, SimpleObject, Subscription};
+use rust_shared::async_stream;
 use rust_shared::db_constants::SYSTEM_USER_ID;
 use rust_shared::rust_macros::wrap_slow_macros;
 use rust_shared::serde::{Deserialize, Serialize};
-use rust_shared::serde_json::{json, Value};
+use rust_shared::serde_json::{Value, json};
 use rust_shared::utils::type_aliases::JSONValue;
 use rust_shared::{anyhow, async_graphql, serde_json};
 use tracing::info;
 
 use crate::db::commands::_command::command_boilerplate;
 use crate::db::commands::_shared::record_command_run::record_command_run;
-use crate::db::commands::add_node_link::{add_node_link, AddNodeLinkInput};
-use crate::db::commands::delete_node::delete_node;
+use crate::db::commands::add_node_link::{AddNodeLinkInput, add_node_link};
 use crate::db::commands::delete_node::DeleteNodeExtras;
+use crate::db::commands::delete_node::delete_node;
 use crate::db::commands::delete_node_link::delete_node_link;
 use crate::db::commands::update_node::update_node;
 use crate::db::general::permission_helpers::{assert_user_can_add_child, assert_user_can_add_phrasing};
@@ -30,9 +31,9 @@ use crate::db::nodes::get_node;
 use crate::db::nodes_::_node::NodeInput;
 use crate::db::users::User;
 
-use super::_command::{tbd, upsert_db_entry_by_id_for_struct, NoExtras};
+use super::_command::{NoExtras, tbd, upsert_db_entry_by_id_for_struct};
 use super::_shared::add_node::add_node;
-use super::add_child_node::{add_child_node, AddChildNodeExtras, AddChildNodeInput};
+use super::add_child_node::{AddChildNodeExtras, AddChildNodeInput, add_child_node};
 use super::delete_node::DeleteNodeInput;
 use super::delete_node_link::DeleteNodeLinkInput;
 use super::update_node::UpdateNodeInput;
@@ -50,7 +51,7 @@ wrap_slow_macros! {
 
 #[derive(Default)] pub struct SubscriptionShard_RunCommandBatch;
 #[Subscription] impl SubscriptionShard_RunCommandBatch {
-	async fn run_command_batch<'a>(&self, gql_ctx: &'a async_graphql::Context<'a>, input: RunCommandBatchInput) -> impl Stream<Item = Result<RunCommandBatchResult, SubError>> + 'a {
+	async fn run_command_batch<'a>(&self, gql_ctx: &'a async_graphql::Context<'a>, input: RunCommandBatchInput) -> impl Stream<Item = Result<RunCommandBatchResult, SubError>> + 'a + use<'a> {
 		async_stream::stream! {
 			let mut anchor = DataAnchorFor1::empty(); // holds pg-client
 			let ctx = AccessorContext::new_write_advanced(&mut anchor, gql_ctx, false, Some(false)).await.map_err(to_sub_err)?;
@@ -73,7 +74,7 @@ wrap_slow_macros! {
 	}
 }
 
-pub async fn run_command_batch<'a>(ctx: &'a AccessorContext<'_>, actor: &'a User, _is_root: bool, input: RunCommandBatchInput, _extras: NoExtras) -> impl Stream<Item = Result<RunCommandBatchResult, SubError>> + 'a {
+pub async fn run_command_batch<'a>(ctx: &'a AccessorContext<'_>, actor: &'a User, _is_root: bool, input: RunCommandBatchInput, _extras: NoExtras) -> impl Stream<Item = Result<RunCommandBatchResult, SubError>> + 'a + use<'a> {
 	async_stream::stream! {
 		let RunCommandBatchInput { commands } = input;
 

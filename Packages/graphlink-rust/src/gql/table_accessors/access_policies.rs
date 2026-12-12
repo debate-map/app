@@ -64,10 +64,10 @@ impl ListChange<AccessPolicy> for ListChange_AccessPolicy {
 
 #[derive(Default)] pub struct SubscriptionShard_AccessPolicy;
 #[Subscription] impl SubscriptionShard_AccessPolicy {
-	async fn accessPolicies<'a>(&self, ctx: &'a Context<'_>, filter: Option<FilterInput>, cached_entry_hashes: Option<HashMap<String, String>>) -> impl Stream<Item = Result<ListChange_AccessPolicy, SubError>> + 'a {
+	async fn accessPolicies<'a>(&self, ctx: &'a Context<'_>, filter: Option<FilterInput>, cached_entry_hashes: Option<HashMap<String, String>>) -> impl Stream<Item = Result<ListChange_AccessPolicy, SubError>> + 'a + use<'a> {
 		handle_generic_gql_collection_subscription::<AccessPolicy, ListChange_AccessPolicy>(ctx, "access_policies", filter, cached_entry_hashes, None).await
 	}
-	async fn accessPolicy<'a>(&self, ctx: &'a Context<'_>, id: String) -> impl Stream<Item = Result<Option<AccessPolicy>, SubError>> + 'a {
+	async fn accessPolicy<'a>(&self, ctx: &'a Context<'_>, id: String) -> impl Stream<Item = Result<Option<AccessPolicy>, SubError>> + 'a + use<'a> {
 		handle_generic_gql_doc_subscription::<AccessPolicy>(ctx, "access_policies", id).await
 	}
 }

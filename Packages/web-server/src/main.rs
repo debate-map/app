@@ -18,14 +18,13 @@
     // to avoid false-positives, of certain functions, as well as for [Serialize/Deserialize]_Stub macro-usage (wrt private fields)
     dead_code,
 )]
-#![feature(stmt_expr_attributes)] // allow attributes on expressions, eg. for disabling rustfmt per-expression
 
 use globset::GlobBuilder;
 use http::HeaderMap;
 use rust_shared::anyhow::Error;
 use static_web_server::{
-	settings::{Advanced, Headers},
 	Settings,
+	settings::{Advanced, Headers},
 };
 use std::path::PathBuf;
 //use include_dir::{include_dir, Dir};
@@ -44,6 +43,7 @@ fn main() -> Result<(), Error> {
 	opts.general.health = true;
 	opts.general.compression_static = true;
 	opts.general.page_fallback = format!("{STATIC_DIR_PATH}/index.html").into();
+	opts.general.security_headers = false; // v3 turns these on by default, and their x-frame-options DENY would stop other sites embedding the map in an iframe
 
 	// override the default cache-control-headers (which simply keeps each resource for 24hr), to only use that caching for js/css/etc. files (most important: NOT caching the index.html file, whether requested directly or as fallback)
 	let compile_glob = |str: &str| GlobBuilder::new(str).build().unwrap().compile_matcher();
@@ -51,14 +51,14 @@ fn main() -> Result<(), Error> {
 		#[rustfmt::skip]
 		headers: Some(vec![
             // base caching: no caching
-            Headers { source: compile_glob("*"), headers: headers_for_no_caching() },
+            Headers { source: compile_glob("*"), headers: headers_for_no_caching(), status: None, scope: Default::default() },
             // caching for files with extensions of 1-4 characters long: cache for one day
-            Headers { source: compile_glob("*.[!/]"), headers: headers_for_caching_for_x_seconds(36000) },
-            Headers { source: compile_glob("*.[!/][!/]"), headers: headers_for_caching_for_x_seconds(36000) },
-            Headers { source: compile_glob("*.[!/][!/][!/]"), headers: headers_for_caching_for_x_seconds(36000) },
-            Headers { source: compile_glob("*.[!/][!/][!/][!/]"), headers: headers_for_caching_for_x_seconds(36000) },
+            Headers { source: compile_glob("*.[!/]"), headers: headers_for_caching_for_x_seconds(36000), status: None, scope: Default::default() },
+            Headers { source: compile_glob("*.[!/][!/]"), headers: headers_for_caching_for_x_seconds(36000), status: None, scope: Default::default() },
+            Headers { source: compile_glob("*.[!/][!/][!/]"), headers: headers_for_caching_for_x_seconds(36000), status: None, scope: Default::default() },
+            Headers { source: compile_glob("*.[!/][!/][!/][!/]"), headers: headers_for_caching_for_x_seconds(36000), status: None, scope: Default::default() },
             // caching for .html files: no caching
-            Headers { source: compile_glob("*.html"), headers: headers_for_no_caching() },
+            Headers { source: compile_glob("*.html"), headers: headers_for_no_caching(), status: None, scope: Default::default() },
 		]),
 		..Default::default()
 	});

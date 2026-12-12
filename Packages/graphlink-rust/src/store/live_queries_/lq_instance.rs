@@ -13,7 +13,7 @@ use crate::utils::general::general::rw_locked_hashmap__get_entry_or_insert_with;
 use crate::utils::mtx::mtx::new_mtx;
 use crate::utils::mtx::mtx::Mtx;
 use crate::uuid::Uuid;
-use crate::{axum, binary_search_insert, cf, check_lock_order, futures, lock_as_usize_LQInstance_last_entries, tower, tower_http, Assert, CountAndSize, EntryBlob, IsTrue, JSONValue, LQInstanceStats, Lock, MonitorEvent};
+use crate::{axum, binary_search_insert, cf, check_lock_order, futures, tower, tower_http, CountAndSize, EntryBlob, JSONValue, LQInstanceStats, Lock, MonitorEvent};
 use crate::{entry_blob_matches_filter, QueryFilter};
 use crate::{get_entries_in_collection, ToOwnedV};
 use crate::{JSONValueV, LDChange};
@@ -216,11 +216,8 @@ impl LQInstance {
 	}
 
 	/// (`new_entries` must be sorted by id)
-	pub async fn set_last_entries<const PRIOR_LOCK: Lock>(&self, mut new_entries: Vec<EntryBlob>)
-	where
-		Assert<{ (PRIOR_LOCK as usize) < lock_as_usize_LQInstance_last_entries!() }>: IsTrue,
-	{
-		//check_lock_order_usize::<{PRIOR_LOCK as usize}, {Lock::LQInstance_last_entries as usize}>();
+	pub async fn set_last_entries<const PRIOR_LOCK: Lock>(&self, mut new_entries: Vec<EntryBlob>) {
+		check_lock_order::<PRIOR_LOCK, { Lock::LQInstance_last_entries }>();
 		let mut last_entries = self.last_entries.write().await;
 		last_entries.drain(..);
 		last_entries.append(&mut new_entries);

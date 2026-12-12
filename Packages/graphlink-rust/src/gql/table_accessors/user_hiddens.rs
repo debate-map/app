@@ -76,10 +76,10 @@ impl ListChange<UserHidden> for ListChange_UserHidden {
 
 #[derive(Default)] pub struct SubscriptionShard_UserHidden;
 #[Subscription] impl SubscriptionShard_UserHidden {
-	async fn userHiddens<'a>(&self, ctx: &'a Context<'_>, filter: Option<FilterInput>, cached_entry_hashes: Option<HashMap<String, String>>) -> impl Stream<Item = Result<ListChange_UserHidden, SubError>> + 'a {
+	async fn userHiddens<'a>(&self, ctx: &'a Context<'_>, filter: Option<FilterInput>, cached_entry_hashes: Option<HashMap<String, String>>) -> impl Stream<Item = Result<ListChange_UserHidden, SubError>> + 'a + use<'a> {
 		handle_generic_gql_collection_subscription::<UserHidden, ListChange_UserHidden>(ctx, "user_hiddens", filter, cached_entry_hashes, None).await
 	}
-	async fn userHidden<'a>(&self, ctx: &'a Context<'_>, id: String) -> impl Stream<Item = Result<Option<UserHidden>, SubError>> + 'a {
+	async fn userHidden<'a>(&self, ctx: &'a Context<'_>, id: String) -> impl Stream<Item = Result<Option<UserHidden>, SubError>> + 'a + use<'a> {
 		handle_generic_gql_doc_subscription::<UserHidden>(ctx, "user_hiddens", id).await
 	}
 }
