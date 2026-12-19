@@ -13,6 +13,7 @@ import {SearchState} from "./main/search.js";
 import {ShareUIState} from "./main/shareUI.js";
 import {SocialPageState} from "./main/social.js";
 import {TimelinesState} from "./main/timelines.js";
+import {LLMState} from "./main/llm.js";
 import {NotificationsState} from "./main/notifications.js";
 import {ignore} from "mobx-sync";
 
@@ -69,6 +70,7 @@ export class MainState {
 
 	@O accessor maps = new MapsState();
 	@O accessor timelines = new TimelinesState();
+	@O accessor llm = new LLMState();
 	@O accessor shareUI = new ShareUIState();
 	@O accessor ratingUI = new RatingUIState();
 	//@O accessor lastAccessPolicy: string|n;
