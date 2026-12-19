@@ -57,6 +57,7 @@ use crate::db::commands::delete_node_label::MutationShard_DeleteNodeLabel;
 use crate::db::feedback_proposals::{QueryShard_Proposal, SubscriptionShard_Proposal};
 use crate::db::feedback_user_infos::{QueryShard_UserInfo, SubscriptionShard_UserInfo};
 use crate::db::general::backups::QueryShard_General_Backups;
+use crate::db::general::llm::{MutationShard_General_LLM, QueryShard_General_LLM};
 use crate::db::general::search::QueryShard_General_Search;
 use crate::db::general::sign_in::SubscriptionShard_SignIn;
 use crate::db::general::subtree::{MutationShard_General_Subtree, QueryShard_General_Subtree, SubscriptionShared_General_Subtree};
@@ -139,7 +140,7 @@ wrap_slow_macros! {
 
 #[derive(MergedObject, Default)]
 pub struct QueryRoot(
-	QueryShard_General, QueryShard_General_Backups, QueryShard_General_Subtree, QueryShard_General_Subtree_Old, QueryShard_General_Search, QueryShard_General_TrustedOperators, QueryShard_NodeLabel,
+	QueryShard_General, QueryShard_General_Backups, QueryShard_General_LLM, QueryShard_General_Subtree, QueryShard_General_Subtree_Old, QueryShard_General_Search, QueryShard_General_TrustedOperators, QueryShard_NodeLabel,
 	// table-specific
 	QueryShard_User, QueryShard_UserHidden,
 	QueryShard_GlobalData,
@@ -162,7 +163,7 @@ pub struct QueryRoot(
 pub struct MutationRoot(
 	MutationShard_AddSubscription,
 	MutationShard_AddNotification,
-	MutationShard_General, MutationShard_General_Subtree,
+	MutationShard_General, MutationShard_General_LLM, MutationShard_General_Subtree,
 	// commands, matching standard add/delete/update pattern
 	MutationShard_AddAccessPolicy, MutationShard_AddMap, MutationShard_AddMedia, MutationShard_AddNodeLink, MutationShard_AddNodePhrasing, MutationShard_AddNodeTag,
 		MutationShard_AddShare, MutationShard_AddTerm, MutationShard_AddTimeline, MutationShard_AddTimelineStep,

@@ -88,6 +88,7 @@ pub mod commands {
 pub mod _general;
 pub mod general {
 	pub mod backups;
+	pub mod llm;
 	pub mod permission_helpers;
 	pub mod search;
 	pub mod sign_in;

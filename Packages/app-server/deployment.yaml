@@ -56,6 +56,14 @@ spec:
         env:
         - name: TRUSTED_OPERATOR_PASSKEY
           valueFrom: { secretKeyRef: { name: debate-map-trusted-operator, key: passkey, optional: true } }
+        - name: OPENROUTER_API_KEY
+          valueFrom: { secretKeyRef: { name: debate-map-llm, key: openrouter-api-key, optional: true } }
+        - name: LLM_SERVER_MODEL
+          value: "deepseek/deepseek-v4-flash"
+        - name: LLM_WEEKLY_CREDITS
+          value: "100"
+        - name: LLM_SERVER_MODEL_BLACKLIST
+          value: ""
         - name: DB_VENDOR
           value: "postgres"
         - name: DB_ADDR
