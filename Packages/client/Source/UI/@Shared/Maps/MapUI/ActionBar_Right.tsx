@@ -1,7 +1,7 @@
 import {E} from "js-vextensions";
-import {Button, Row, Spinner, Text} from "react-vcomponents";
+import {Button, DropDown, Row, Spinner, Text} from "react-vcomponents";
 import {HSLA, RunInAction_Set} from "web-vcore";
-import {GetMapState} from "Store/main/maps/mapStates/$mapState.js";
+import {GetLLMPanelOpen, GetMapState} from "Store/main/maps/mapStates/$mapState.js";
 import {DMap} from "dm_common";
 import {SLMode} from "UI/@SL/SL.js";
 import {liveSkin} from "Utils/Styles/SkinManager";
@@ -10,7 +10,7 @@ import {ShareDropDown} from "./ActionBar_Right/ShareDropDown.js";
 import {currentMapUI} from "../MapUI.js";
 import {actionBarHeight} from "./ActionBar_Left.js";
 import {observer_mgl} from "mobx-graphlink";
-import React from "react";
+import React, {useEffect, useRef} from "react";
 
 type Props = {
 	map: DMap,
@@ -20,6 +20,16 @@ type Props = {
 export const ActionBar_Right = observer_mgl((props: Props)=>{
 	const {map, subNavBarWidth} = props;
 	const mapState = GetMapState.NN(map.id);
+	const llmPanelOpen = GetLLMPanelOpen(map.id);
+	const shareDropDownRef = useRef<DropDown>(null);
+	const layoutDropDownRef = useRef<DropDown>(null);
+
+	useEffect(()=>{
+		if (llmPanelOpen) {
+			shareDropDownRef.current?.Hide();
+			layoutDropDownRef.current?.Hide();
+		}
+	}, [llmPanelOpen]);
 
 	const changeZoom = (newZoom: number)=>{
 		const oldZoom = mapState.zoomLevel;
@@ -69,8 +79,18 @@ export const ActionBar_Right = observer_mgl((props: Props)=>{
 						<Button ml={3} p="3px 10px" text="+" enabled={mapState.zoomLevel < 10} onClick={()=>changeZoom((mapState.zoomLevel + .1).RoundTo(.1))}/>
 					</Row>
 					{!SLMode &&
-						<ShareDropDown map={map}/>}
-				<LayoutDropDown map={map}/>
+						<Button mr={5} text="LLM" title="Toggle LLM content-generation panel" style={E({height: "100%"}, llmPanelOpen && {fontWeight: "bold"})} onClick={()=>{
+							RunInAction_Set(()=>GetMapState.NN(map.id).llmPanelOpen = !llmPanelOpen);
+						}}/>}
+					{!SLMode &&
+						<ShareDropDown map={map} dropDownRef={shareDropDownRef} onShow={()=>{
+							layoutDropDownRef.current?.Hide();
+							if (llmPanelOpen) RunInAction_Set(()=>GetMapState.NN(map.id).llmPanelOpen = false);
+						}}/>}
+				<LayoutDropDown map={map} dropDownRef={layoutDropDownRef} onShow={()=>{
+					shareDropDownRef.current?.Hide();
+					if (llmPanelOpen) RunInAction_Set(()=>GetMapState.NN(map.id).llmPanelOpen = false);
+				}}/>
 			</Row>
 		</nav>
 	);
