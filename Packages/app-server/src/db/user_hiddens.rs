@@ -78,8 +78,19 @@ pub struct UserHiddenUpdates {
 pub struct UserHidden_Extras {
 	pub userFollows: Option<IndexMap<String, UserFollow>>,
 	pub defaultAccessPolicy_nodeRatings: Option<String>,
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub llmUsage: Option<UserHidden_LLMUsage>,
 }
-pub fn user_hidden_extras_locked_subfields() -> Vec<&'static str> { vec![] }
+#[derive(Default, Clone, Serialize, Deserialize)]
+pub struct UserHidden_LLMUsage {
+	#[serde(default)]
+	pub weekStartMs: i64,
+	#[serde(default)]
+	pub creditsUsed: Option<i32>,
+	#[serde(default)]
+	pub callsUsed: i32,
+}
+pub fn user_hidden_extras_locked_subfields() -> Vec<&'static str> { vec!["llmUsage"] }
 
 #[derive(InputObject, Clone, Serialize, Deserialize)]
 pub struct UserFollow {

@@ -31,6 +31,7 @@ export class MapState {
 	@O accessor list_selectedNode_openPanel: string|n;
 
 	@O accessor timelinePanelOpen = false;
+	@O accessor llmPanelOpen = false;
 	@O accessor timelineEditMode = false;
 	@O accessor timelinePlayback = false;
 	@O accessor showTimelineDetails = false;

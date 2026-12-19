@@ -22,12 +22,12 @@ export const GetShareLongURL = (share: Share)=>{
 	return new VURL(GetCurrentURL().domain, ["s", share ? `${share_urlSafeName}.${share.id}` : "[SHARE_NAME_AND_ID]"]);
 }
 
-export const ShareDropDown = observer_mgl(({map}: {map: DMap})=>{
+export const ShareDropDown = observer_mgl(({map, dropDownRef, onShow}: {map: DMap, dropDownRef?: React.RefObject<DropDown|null>, onShow?: ()=>void})=>{
 	const uiState = store.main.shareUI;
 	if (MeID() == null) return <InfoButton mr={5} style={{alignSelf: "center"}} text="Must sign in to view/create custom shares."/>;
 
 	return (
-		<DropDown>
+		<DropDown ref={dropDownRef} onShow={onShow}>
 			<DropDownTrigger><Button mr={5} text="Share"/></DropDownTrigger>
 			<DropDownContent style={{zIndex: zIndexes.dropdown, position: "fixed", right: 0, width: 700, borderRadius: "0 0 0 5px"}}
 				// use render-prop approach here, because NewShareUI can be heavy

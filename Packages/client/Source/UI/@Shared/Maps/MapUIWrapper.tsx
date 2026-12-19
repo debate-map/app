@@ -1,9 +1,9 @@
 import {DoesMapPolicyGiveMeAccess_ExtraCheck, GetMap, GetNodeL3, IsNodeL2, IsNodeL3, NodeL3} from "dm_common";
 import React, {useState} from "react";
 import {store} from "Store/index.js";
-import {GetMapState, GetTimelinePanelOpen} from "Store/main/maps/mapStates/$mapState.js";
+import {GetLLMPanelOpen, GetMapState, GetTimelinePanelOpen} from "Store/main/maps/mapStates/$mapState.js";
 import {GetMapView} from "Store/main/maps/mapViews/$mapView.js";
-import {ShowHeader} from "UI/@SL/SL.js";
+import {SLMode, ShowHeader} from "UI/@SL/SL.js";
 import {ES, HTMLProps, UseWindowEventListener} from "web-vcore";
 import {Assert} from "js-vextensions";
 import {Column, Row} from "react-vcomponents";
@@ -14,6 +14,7 @@ import {useGraph} from "./MapGraph.js";
 import {MapUI} from "./MapUI.js";
 import {ActionBar_Left, actionBarHeight} from "./MapUI/ActionBar_Left.js";
 import {ActionBar_Right} from "./MapUI/ActionBar_Right.js";
+import {LLMPanel} from "./MapUI/LLMPanel/LLMPanel.js";
 import {NodeUI_ForBots} from "./Node/NodeUI_ForBots.js";
 import {TimelineEffectApplier_Smooth} from "./MapUI/TimelineEffectApplier_Smooth.js";
 import {TimeTrackerUI} from "./MapUI/TimeTrackerUI.js";
@@ -110,6 +111,7 @@ export const MapUIWrapper = observer_mgl((props: MapUIWrapper_Props)=>{
 	// ui state
 	const uiState = store.main.timelines;
 	const timelinePanelOpen = map ? GetTimelinePanelOpen(map.id) : null;
+	const llmPanelOpen = map ? GetLLMPanelOpen(map.id) : false;
 	const playback = GetPlaybackInfo();
 	const timeTrackerVisible = mapState.playingTimeline_time != null ? GetPlaybackTimeTrackerState() : false;
 
@@ -146,6 +148,7 @@ export const MapUIWrapper = observer_mgl((props: MapUIWrapper_Props)=>{
 				>
 					{playback?.timeline != null && timeTrackerVisible && <TimeTrackerUI map={map}/>}
 					<MapUI {...{mapID, map, mapState, mapView, rootNode}} graphInfo={graph_main}/>
+					{!withinPage && !SLMode && llmPanelOpen && <LLMPanel map={map}/>}
 					{playback?.timeline && uiState.layoutHelperMap_load && <>
 						<TimelineEffectApplier_Smooth {...{map, mapState}} mainGraph={graph_main} layoutHelperGraph={graph_forLayoutHelper}/>
 						<div
