@@ -52,6 +52,6 @@ async function SelectNodeByFragmentPath(mapID: string, nodePathFragments: string
 		}
 	}
 	const finalNodePath = nodeIDs.join("/");
-	ACTNodeSelect(mapID, finalNodePath);
 	JumpToNode(mapID, finalNodePath);
+	ACTNodeSelect(mapID, finalNodePath);
 }
