@@ -1,6 +1,6 @@
 use async_graphql::SimpleObject;
 use deadpool_postgres::{Pool, Transaction};
-use futures_util::{stream, Future, Stream, StreamExt, TryFutureExt, TryStreamExt};
+use futures_util::{Future, Stream, StreamExt, TryFutureExt, TryStreamExt, stream};
 use std::{
 	any::TypeId,
 	cell::RefCell,
@@ -9,34 +9,30 @@ use std::{
 	time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
-use crate::serde_json::{json, Map};
-use crate::tokio_postgres::{types::ToSql, Client, Row};
+use crate::DataAnchorFor1;
+use crate::GQLError;
+use crate::serde_json::{Map, json};
+use crate::tokio_postgres::{Client, Row, types::ToSql};
 use crate::tracing::{error, info};
 use crate::utils::general::extensions::IteratorV;
 use crate::utils::mtx::mtx::new_mtx;
-use crate::DataAnchorFor1;
-use crate::GQLError;
 use crate::{
-	anyhow::{anyhow, bail, Context, Error},
+	AccessorContext, FilterInput, SQLFragment, ToSqlWrapper,
+	flume::{Receiver, Sender},
+};
+use crate::{EntryBlob, postgres_row_to_entry_blob};
+use crate::{
+	EntryJSON,
+	async_graphql::{Object, OutputType, Positioned, Result, parser::types::Field},
+};
+use crate::{
+	QueryFilter, SQLIdent, get_entries_in_collection_base,
+	serde::{Deserialize, Serialize, de::DeserializeOwned},
+};
+use crate::{
+	anyhow::{Context, Error, anyhow, bail},
 	async_graphql, flume, serde_json,
 };
-use crate::{
-	async_graphql::{
-		parser::types::Field,
-		Object, OutputType, Positioned, Result,
-	},
-	EntryJSON,
-};
-use crate::{
-	flume::{Receiver, Sender},
-	AccessorContext, FilterInput, SQLFragment, ToSqlWrapper,
-};
-use crate::{
-	get_entries_in_collection_base,
-	serde::{de::DeserializeOwned, Deserialize, Serialize},
-	QueryFilter, SQLIdent,
-};
-use crate::{postgres_row_to_entry_blob, EntryBlob};
 
 //T: 'static + UsesRLS + From<Row> + Serialize + DeserializeOwned + Send + Clone,
 //GQLSetVariant: 'static + GQLSet<T> + Send + Clone + Sync,
@@ -60,10 +56,12 @@ pub async fn get_db_entries_base<'a, T: DeserializeOwned>(ctx: &AccessorContext<
 		#[rustfmt::skip]
         ctx.tx.query_raw(&sql_text, params_as_refs).await
             .map_err(|err| {
-                anyhow!("Got error while running query, for getting db-entries. @error:{}\n{}", err.to_string(), &debug_info_str)
+                let err_str = err.to_string();
+                Error::new(err).context(format!("Got error while running query, for getting db-entries. @error:{}\n{}", err_str, &debug_info_str))
             })?
             .try_collect().await.map_err(|err| {
-                anyhow!("Got error while collecting results of db-query, for getting db-entries. @error:{}\n{}", err.to_string(), &debug_info_str)
+                let err_str = err.to_string();
+                Error::new(err).context(format!("Got error while collecting results of db-query, for getting db-entries. @error:{}\n{}", err_str, &debug_info_str))
             })
 	};
 
@@ -134,11 +132,17 @@ pub async fn handle_generic_gql_paginated_query<T: DeserializeOwned + OutputType
 	let rows: Vec<Row> = ctx
 		.tx
 		.query_raw(&sql_text, params_as_refs)
-		.map_err(|err| anyhow!("Got error while running query, for getting db-entries. @query: {} \n @error:{}\n{}", query_str, err.to_string(), &debug_info_str))
+		.map_err(|err| {
+			let err_str = err.to_string();
+			Error::new(err).context(format!("Got error while running query, for getting db-entries. @query: {} \n @error:{}\n{}", query_str, err_str, &debug_info_str))
+		})
 		.await?
 		.try_collect()
 		.await
-		.map_err(|err| anyhow!("Got error while collecting results of db-query, for getting db-entries. @error:{}\n{}", err.to_string(), &debug_info_str))?;
+		.map_err(|err| {
+			let err_str = err.to_string();
+			Error::new(err).context(format!("Got error while collecting results of db-query, for getting db-entries. @error:{}\n{}", err_str, &debug_info_str))
+		})?;
 
 	let mut count_query: SQLFragment = SQLFragment::merge(count_fragments);
 	let (sql_text, sql_params) = count_query.into_query_args()?;
@@ -150,11 +154,17 @@ pub async fn handle_generic_gql_paginated_query<T: DeserializeOwned + OutputType
 	let total_count: Vec<Row> = ctx
 		.tx
 		.query_raw(&sql_text, params_as_refs)
-		.map_err(|err| anyhow!("Got error while running query, for getting db-entries. @query: {} \n @error:{}\n{}", query_str, err.to_string(), &debug_info_str))
+		.map_err(|err| {
+			let err_str = err.to_string();
+			Error::new(err).context(format!("Got error while running query, for getting db-entries. @query: {} \n @error:{}\n{}", query_str, err_str, &debug_info_str))
+		})
 		.await?
 		.try_collect()
 		.await
-		.map_err(|err| anyhow!("Got error while collecting results of db-query, for getting db-entries. @error:{}\n{}", err.to_string(), &debug_info_str))?;
+		.map_err(|err| {
+			let err_str = err.to_string();
+			Error::new(err).context(format!("Got error while collecting results of db-query, for getting db-entries. @error:{}\n{}", err_str, &debug_info_str))
+		})?;
 
 	mtx.section("2:convert");
 

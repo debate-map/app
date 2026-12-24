@@ -1,28 +1,25 @@
 use super::{accessors::AccessorContext, filter::QueryFilter};
 use crate::flume::Sender;
-use crate::serde::{de::DeserializeOwned, Deserialize, Serialize};
-use crate::serde_json::{json, Map};
-use crate::tokio_postgres::{types::ToSql, Client, Row, Statement};
+use crate::serde::{Deserialize, Serialize, de::DeserializeOwned};
+use crate::serde_json::{Map, json};
+use crate::tokio_postgres::{Client, Row, Statement, types::ToSql};
 use crate::tracing::{debug, info, trace};
 use crate::utils::general::extensions::IteratorV;
 use crate::utils::mtx::mtx::new_mtx;
 use crate::uuid::Uuid;
+use crate::{DropLQWatcherMsg, LQStorage, LQStorageArc, SQLFragment, SQLIdent, ToSqlWrapper, get_app_state_from_gql_ctx};
+use crate::{EntryBlob, EntryJSON, postgres_row_to_entry_blob, postgres_row_to_entry_row};
 use crate::{
-	anyhow::{bail, Context, Error},
+	anyhow::{Context, Error, bail},
 	async_graphql, serde_json,
 	utils::mtx::mtx::Mtx,
 };
 use crate::{
-	async_graphql::{
-		parser::types::Field,
-		Object, OutputType, Positioned, Result,
-	},
+	async_graphql::{Object, OutputType, Positioned, Result, parser::types::Field},
 	utils::general::extensions::ToOwnedV,
 };
-use crate::{get_app_state_from_gql_ctx, DropLQWatcherMsg, LQStorage, LQStorageArc, SQLFragment, SQLIdent, ToSqlWrapper};
-use crate::{postgres_row_to_entry_blob, postgres_row_to_entry_row, to_anyhow, EntryBlob, EntryJSON};
 use deadpool_postgres::{Pool, Transaction};
-use futures_util::{stream, Future, Stream, StreamExt, TryFutureExt, TryStreamExt};
+use futures_util::{Future, Stream, StreamExt, TryFutureExt, TryStreamExt, stream};
 use std::{
 	any::TypeId,
 	cell::RefCell,
@@ -103,7 +100,7 @@ pub async fn get_entries_in_collection(ctx: &AccessorContext<'_>, table_name: St
 		let params_wrapped: Vec<ToSqlWrapper> = params.into_iter().map(|a| ToSqlWrapper { data: a }).collect();
 		let params_as_refs: Vec<&(dyn ToSql + Sync)> = params_wrapped.iter().map(|x| x as &(dyn ToSql + Sync)).collect();
 
-		ctx.tx.query_raw(&sql_text, params_as_refs).await.map_err(to_anyhow)?.try_collect().await.map_err(to_anyhow)
+		ctx.tx.query_raw(&sql_text, params_as_refs).await.map_err(Error::from)?.try_collect().await.map_err(Error::from)
 	};
 	let (entry_blobs, entry_jsons) = get_entries_in_collection_base(query_func, table_name, filter, Some(&mtx)).await?;
 	Ok((entry_blobs, entry_jsons))

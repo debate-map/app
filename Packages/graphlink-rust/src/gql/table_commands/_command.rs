@@ -2,24 +2,24 @@ use std::iter::{empty, once};
 
 use crate::utils::general::extensions::IteratorV;
 use crate::utils::general::general::match_cond_to_iter;
-use crate::{bytes, serde_json, EntryBlob, EntryJSON, JSONValue, ToOwnedV};
+use crate::{EntryBlob, EntryJSON, JSONValue, ToOwnedV, bytes, serde_json};
 use crate::{
 	tokio_postgres,
-	tokio_postgres::{types::ToSql, Row},
+	tokio_postgres::{Row, types::ToSql},
 };
-use anyhow::{anyhow, Context, Error};
+use anyhow::{Context, Error, anyhow};
 use async_graphql::{self, MaybeUndefined};
 use deadpool_postgres::{Pool, Transaction};
 use futures_util::{Future, TryStreamExt};
 use indoc::indoc;
-use itertools::{chain, Itertools};
+use itertools::{Itertools, chain};
 use serde::Serialize;
-use serde_json::{json, Map};
+use serde_json::{Map, json};
 use tracing::info;
 
 use crate::SQLParamBoxed;
 use crate::User;
-use crate::{json_value_to_guessed_sql_value_param_fragment, AccessorContext, CustomPGSerializer, SQLFragment, SQLIdent, SQLParam, SF};
+use crate::{AccessorContext, CustomPGSerializer, SF, SQLFragment, SQLIdent, SQLParam, json_value_to_guessed_sql_value_param_fragment};
 
 /*pub struct UserInfo {
 	pub id: String,
@@ -146,8 +146,8 @@ pub async fn set_db_entry_by_id(ctx: &AccessorContext<'_>, table_name: String, i
     let params_as_refs: Vec<&(dyn ToSql + Sync)> = params_wrapped.iter().map(|x| x as &(dyn ToSql + Sync)).collect();
 
     let rows: Vec<Row> = ctx.tx.query_raw(&sql_text, params_as_refs).await
-        .map_err(|err| anyhow!("Got error while running query, for setting db-entry. @error:{}\n{}", err.to_string(), &debug_info_str))?
-        .try_collect().await.map_err(|err| anyhow!("Got error while collecting results of db-query, for setting db-entry. @error:{}\n{}", err.to_string(), &debug_info_str))?;
+        .map_err(|err| { let err_str = err.to_string(); Error::new(err).context(format!("Got error while running query, for setting db-entry. @error:{}\n{}", err_str, &debug_info_str)) })?
+        .try_collect().await.map_err(|err| { let err_str = err.to_string(); Error::new(err).context(format!("Got error while collecting results of db-query, for setting db-entry. @error:{}\n{}", err_str, &debug_info_str)) })?;
     Ok(rows)
 }
 
@@ -169,8 +169,8 @@ pub async fn delete_db_entry_by_field_value(ctx: &AccessorContext<'_>, table_nam
     let params_as_refs: Vec<&(dyn ToSql + Sync)> = params_wrapped.iter().map(|x| x as &(dyn ToSql + Sync)).collect();
 
     let rows: Vec<Row> = ctx.tx.query_raw(&sql_text, params_as_refs).await
-        .map_err(|err| anyhow!("Got error while running query, for deleting db-entry. @error:{}\n{}", err.to_string(), &debug_info_str))?
-        .try_collect().await.map_err(|err| anyhow!("Got error while collecting results of db-query, for deleting db-entry. @error:{}\n{}", err.to_string(), &debug_info_str))?;
+        .map_err(|err| { let err_str = err.to_string(); Error::new(err).context(format!("Got error while running query, for deleting db-entry. @error:{}\n{}", err_str, &debug_info_str)) })?
+        .try_collect().await.map_err(|err| { let err_str = err.to_string(); Error::new(err).context(format!("Got error while collecting results of db-query, for deleting db-entry. @error:{}\n{}", err_str, &debug_info_str)) })?;
     Ok(rows)
 }
 

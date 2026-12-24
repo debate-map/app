@@ -1,11 +1,13 @@
+use std::pin::Pin;
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use crate::anyhow::{anyhow, bail, ensure, Error};
+use crate::anyhow::{Error, anyhow, bail, ensure};
 use crate::async_graphql;
 use crate::serde::Serialize;
 use crate::tokio_postgres::IsolationLevel;
-use crate::tokio_postgres::{types::ToSql, Row};
-use crate::tracing::error;
+use crate::tokio_postgres::{Row, types::ToSql};
+use crate::tracing::{error, warn};
 use crate::utils::auth::jwt_utils_base::UserJWTData;
 use crate::utils::general::data_anchor::DataAnchorFor1;
 use crate::utils::general::extensions::ToOwnedV;
@@ -16,7 +18,7 @@ use serde::de::DeserializeOwned;
 
 use crate::get_app_state_from_gql_ctx;
 use crate::get_user;
-use crate::{get_entries_in_collection_base, FilterInput, QueryFilter, SQLFragment, ToSqlWrapper};
+use crate::{FilterInput, QueryFilter, SQLFragment, ToSqlWrapper, get_entries_in_collection_base};
 use crate::{get_user_jwt_data_from_gql_ctx, try_get_user_jwt_data_from_gql_ctx};
 
 use super::generic_handlers::queries::{self, get_db_entries_base, get_db_entry_base};
@@ -34,16 +36,35 @@ pub async fn trigger_deferred_constraints(tx: &Transaction<'_>) -> Result<(), Er
 	Ok(())
 }
 
+pub type PostCommitTask = Box<dyn FnOnce(DBPool) -> Pin<Box<dyn Future<Output = Result<(), Error>> + Send>> + Send>;
+
+pub async fn run_post_commit_tasks(tasks: Vec<PostCommitTask>, db_pool: &DBPool) {
+	for task in tasks {
+		if let Err(err) = task(db_pool.clone()).await {
+			warn!("Post-commit task failed (main transaction already committed). @err:{:?}", err);
+		}
+	}
+}
+
 pub struct AccessorContext<'a> {
 	pub gql_ctx: Option<&'a async_graphql::Context<'a>>,
 	pub tx: Transaction<'a>,
 	pub only_validate: bool,
 	rls_enabled: AtomicBool,
+	supports_post_commit_tasks: AtomicBool,
+	post_commit_tasks: Mutex<Vec<PostCommitTask>>,
 }
 impl<'a> AccessorContext<'a> {
 	// base constructor
 	pub fn new_raw(gql_ctx: Option<&'a async_graphql::Context<'a>>, tx: Transaction<'a>, only_validate: bool, rls_enabled: bool) -> Self {
-		Self { gql_ctx, tx, only_validate, rls_enabled: AtomicBool::new(rls_enabled) }
+		Self {
+			gql_ctx,
+			tx,
+			only_validate,
+			rls_enabled: AtomicBool::new(rls_enabled),
+			supports_post_commit_tasks: AtomicBool::new(false),
+			post_commit_tasks: Mutex::new(Vec::new()),
+		}
 	}
 
 	// low-level constructors
@@ -53,7 +74,14 @@ impl<'a> AccessorContext<'a> {
 		tx.execute("SELECT set_config('app.current_user_id', $1, true)", &[&user_id_or_placeholder]).await?;
 		/*let user_is_admin = TODO;
 		tx.execute("SELECT set_config('app.current_user_admin', $1, true)", &[&user_is_admin]).await?;*/
-		let new_self = Self { gql_ctx, tx, only_validate: false, rls_enabled: AtomicBool::new(false) }; // rls not enabled quite yet; we'll do that in a moment
+		let new_self = Self {
+			gql_ctx,
+			tx,
+			only_validate: false,
+			rls_enabled: AtomicBool::new(false),
+			supports_post_commit_tasks: AtomicBool::new(false),
+			post_commit_tasks: Mutex::new(Vec::new()),
+		}; // rls not enabled quite yet; we'll do that in a moment
 
 		// if user is admin, set bypass_rls to true (an optimization, to remove the need for having the RLS rules involved at all)
 		// todo: maybe change `bypass_rls` to an enum named `rls_apply`, with values "Bypass", "BypassIfAdmin", and "Apply"
@@ -89,7 +117,14 @@ impl<'a> AccessorContext<'a> {
 		let tx = start_write_transaction(anchor, db_pool).await?;
 		tx.execute("SELECT set_config('app.current_user_id', $1, true)", &[&user.map(|a| a.id).unwrap_or("<none>".o())]).await?;
 		let only_validate = only_validate.unwrap_or(false);
-		let new_self = Self { gql_ctx, tx, only_validate, rls_enabled: AtomicBool::new(false) }; // rls not enabled quite yet; we'll do that in a moment
+		let new_self = Self {
+			gql_ctx,
+			tx,
+			only_validate,
+			rls_enabled: AtomicBool::new(false),
+			supports_post_commit_tasks: AtomicBool::new(false),
+			post_commit_tasks: Mutex::new(Vec::new()),
+		}; // rls not enabled quite yet; we'll do that in a moment
 
 		// Some commands (eg. deleteNode) need foreign-key contraint-deferring till end of transaction, so just do so always.
 		// This is safer, since it protects against "forgotten deferral" in commands where an fk-constraint is *temporarily violated* -- but only in an "uncommon conditional branch".
@@ -118,9 +153,8 @@ impl<'a> AccessorContext<'a> {
 	// other methods
 	pub async fn enable_rls(&self) -> Result<(), Error> {
 		ensure!(!self.rls_enabled.load(Ordering::SeqCst), "RLS is already enabled. Since our current usages are simple, this is unexpected, and thus considered an error.");
-		self.rls_enabled.store(true, Ordering::SeqCst);
-
 		self.tx.execute("SET LOCAL ROLE rls_obeyer", &[]).await?;
+		self.rls_enabled.store(true, Ordering::SeqCst);
 		/*self.tx.execute("SET LOCAL ROLE rls_obeyer", &[]).await?.map_err(|err| {
 			// if we hit an error while trying to re-enable RLS, then just kill the pg-pool connection (defensive programming vs tricks/exploits)
 			self.tx.client().__private_api_close();
@@ -130,23 +164,61 @@ impl<'a> AccessorContext<'a> {
 	}
 	pub async fn disable_rls(&self) -> Result<(), Error> {
 		ensure!(self.rls_enabled.load(Ordering::SeqCst), "RLS is already disabled. Since our current usages are simple, this is unexpected, and thus considered an error.");
-		self.rls_enabled.store(false, Ordering::SeqCst);
-
 		self.tx.execute("RESET ROLE", &[]).await?;
+		self.rls_enabled.store(false, Ordering::SeqCst);
 		Ok(())
 	}
 	pub async fn with_rls_disabled<Fut: Future<Output = Result<(), Error>>>(&self, f: impl FnOnce() -> Fut, simple_err_for_client: Option<&str>) -> Result<(), Error> {
 		self.disable_rls().await?;
-		let result = f().await;
-		self.enable_rls().await?;
-		match simple_err_for_client {
-			None => result,
-			Some(simple_err_for_client) => result.map_err(|err| {
-				// log full error to app-server log, but return a generic error to client (we generally don't want data from rls-disabled block to be leaked to client)
-				error!("{} @fullError:{:?}", simple_err_for_client, err);
-				anyhow!("{}", simple_err_for_client)
-			}),
+		let Err(err) = f().await else {
+			self.enable_rls().await?;
+			return Ok(());
+		};
+		// Re-enable RLS before returning. If `f()` caused a Postgres error (eg. 40001 serialization failure), the tx is already aborted
+		// and `SET LOCAL ROLE rls_obeyer` fails with 25P02 (`in_failed_sql_transaction`); suppress ONLY 25P02 so we don't mask the real error,
+		// while propagating any unexpected failure to re-enable RLS on a still-live transaction.
+		if let Err(re_err) = self.enable_rls().await {
+			if !crate::db::transactions::is_pg_tx_aborted_error(&re_err) {
+				error!("Failed to re-enable RLS on live transaction after error in with_rls_disabled. @reEnableErr:{:?} @originalErr:{:?}", re_err, err);
+				return Err(re_err);
+			}
 		}
+		let is_retryable = crate::db::transactions::is_pg_retryable_concurrency_error(&err);
+		match simple_err_for_client {
+			None => Err(err),
+			Some(simple_err_for_client) => {
+				if is_retryable {
+					// Preserve retryability for `command_boilerplate!` without exposing RLS-disabled SQL/params if retries are exhausted or caller does not retry.
+					warn!("{} (retryable Postgres concurrency error) @fullError:{:?}", simple_err_for_client, err);
+					Err(Error::new(crate::db::transactions::SanitizedRetryableConcurrencyError { message: simple_err_for_client.to_owned() }))
+				} else {
+					// log full error to app-server log, but return a generic error to client (we generally don't want data from rls-disabled block to be leaked to client)
+					error!("{} @fullError:{:?}", simple_err_for_client, err);
+					Err(anyhow!("{}", simple_err_for_client))
+				}
+			},
+		}
+	}
+	/// Marks this context as managed by a runner that will drain and execute `take_post_commit_tasks()` after `tx.commit()`.
+	pub fn enable_post_commit_tasks(&self) {
+		self.supports_post_commit_tasks.store(true, Ordering::SeqCst);
+	}
+	pub fn supports_post_commit_tasks(&self) -> bool {
+		self.supports_post_commit_tasks.load(Ordering::SeqCst)
+	}
+	/// Registers a task to run on a fresh pooled connection (default READ COMMITTED) after this transaction commits.
+	/// Tasks are automatically discarded if the transaction rolls back, is retried, or runs with `only_validate = true`.
+	pub fn add_post_commit_task<F, Fut>(&self, task: F)
+	where
+		F: FnOnce(DBPool) -> Fut + Send + 'static,
+		Fut: Future<Output = Result<(), Error>> + Send + 'static,
+	{
+		let mut guard = self.post_commit_tasks.lock().unwrap_or_else(|e| e.into_inner());
+		guard.push(Box::new(move |db_pool| Box::pin(task(db_pool))));
+	}
+	pub fn take_post_commit_tasks(&self) -> Vec<PostCommitTask> {
+		let mut guard = self.post_commit_tasks.lock().unwrap_or_else(|e| e.into_inner());
+		std::mem::take(&mut *guard)
 	}
 }
 /*pub struct TxTempAdminUpgradeWrapper<'a> {
