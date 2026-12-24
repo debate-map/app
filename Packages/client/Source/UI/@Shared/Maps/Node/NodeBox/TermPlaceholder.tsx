@@ -16,7 +16,7 @@ export type TermPlaceholder_Props = {
 
 export const TermPlaceholder = observer_mgl((props: TermPlaceholder_Props)=>{
 	const {refText, termIDs, showKeyStart = true, useBasicTooltip, onHover, onClick} = props;
-	const terms = termIDs.map(id=>GetTerm(id));
+	const terms = (termIDs ?? []).map(id=>GetTerm(id));
 	const termKeyStart =
 		terms.length == 0 ? null :
 		terms.length == 1 ? (terms[0]?.id.substr(0, 2) ?? "n/a") :

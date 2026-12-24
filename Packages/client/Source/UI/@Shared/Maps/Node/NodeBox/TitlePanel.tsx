@@ -174,8 +174,8 @@ export const TitlePanel = observer_mgl((props: Props)=>{
 					color: titleAttachment == null && missingTitleStrings.Contains(displayText) ? "rgba(255,255,255,.3)" : undefined,
 				}}>
 					{titleAttachment?.equation && latex && <NodeMathUI text={titleAttachment.equation.text}
-						onTermHover={(id, hovered)=>onTermHover([id], hovered)}
-						onTermClick={id=>onTermClick([id])}
+						onTermHover={onTermHover}
+						onTermClick={onTermClick}
 						termsToSearchFor={termsToSearchFor}/>}
 					{!latex && RenderNodeDisplayText(displayText, termsToSearchFor, {
 						onTermHover,
