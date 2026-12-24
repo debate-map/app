@@ -434,26 +434,32 @@ export const GetNodeDisplayText = CreateAccessor((node: NodeL2, path?: string|n,
 export const GetNodeDisplayTextFromAttachment = CreateAccessor((node: NodeL2, rawTitle: string|n)=>{
 	if (node.type != NodeType.claim) return null;
 
-	const mainAttachment = GetExpandedByDefaultAttachment(node.current);
-	if (mainAttachment?.equation) {
-		let result = mainAttachment.equation.text;
+	const titleAttachment = GetTitleIntegratedAttachment(node.current);
+	if (titleAttachment?.equation) {
+		let result = titleAttachment.equation.text;
 		//if (node.current.equation.latex && !isBot) {
-		if (mainAttachment.equation.latex && typeof window != "undefined" && window["katex"] && window["$"]) {
+		if (titleAttachment.equation.latex && typeof window != "undefined" && window["katex"] && typeof DOMParser != "undefined") {
 			// result = result.replace(/\\[^{]+/g, "").replace(/[{}]/g, "");
 			const latex = PreProcessLatex(result);
 			try {
-				const html = window["katex"].renderToString(latex) as string;
-				const dom = window["$"](html).children(".katex-html");
-				result = dom.text();
+				const html = window["katex"].renderToString(latex, {displayMode: false, macros: {"\\href": "\\@secondoftwo"}}) as string;
+				const doc = new DOMParser().parseFromString(html, "text/html");
+				const katexHtml = doc.body.querySelector(".katex-html");
+				result = (katexHtml?.textContent ?? doc.body.textContent ?? result)
+					.replace(/@term\[(.+?)\]/g, "$1")
+					.replace(/\u00a0/g, " ")
+					.replace(/\u200b/g, "");
 			} catch (ex) {
-				const ex_ = ex as Error;
-				if (ex_.message.startsWith("KaTeX parse error: ")) {
-					return ex_.message.replace(/^KaTeX/, "LaTeX");
+				const message = ex instanceof Error ? ex.message : String(ex);
+				if (message.startsWith("KaTeX parse error: ")) {
+					return message.replace(/^KaTeX/, "LaTeX");
 				}
 			}
 		}
 		return result;
 	}
+
+	const mainAttachment = GetExpandedByDefaultAttachment(node.current);
 
 	// for now, only use the "statements below were made" title if there is no simple-title set (needed for SL use-case)
 	// (in the future, I will probably make-so this can only be done in private maps or something, as it's contrary to the "keep components separate/debatable" concept)
