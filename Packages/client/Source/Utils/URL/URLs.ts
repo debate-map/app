@@ -1,11 +1,11 @@
 import {Assert, VURL, ModifyString, ATS, ToInt} from "js-vextensions";
 import {CreateAccessor} from "mobx-graphlink";
-import {RootState} from "Store";
+import {RootState, store} from "Store";
 import {GetOpenMapID, GetPage, GetSubpage} from "Store/main";
 import {GetSelectedMediaID, GetSelectedTermID, GetSelectedUserID} from "Store/main/database";
 import {GetMapState} from "Store/main/maps/mapStates/$mapState.js";
 import {MaybeLog, Page} from "web-vcore";
-import {GetMap, NodeL2, GetNodeDisplayText, GetNodeL2} from "dm_common";
+import {GetMap, NodeL2, GetNodeDisplayText, GetNodeL2, globalMapID} from "dm_common";
 import {ACTNodeSelect, GetAnchorNodeID, GetSelectedNodePathNodes} from "Store/main/maps/mapViews/$mapView";
 
 // for subpages, each page's first one is the default
@@ -71,17 +71,38 @@ export function NormalizeURL(url: VURL) {
 	return result;
 }
 
-export function GetURLStrForMap(mapID: string) {
-	const map = GetMap(mapID);
-	if (map == null) return mapID.toString();
-
-	let result = map.name.toLowerCase().replace(/[^a-z0-9]/g, "-");
+export function GetURLSlugForMap(mapID: string, mapName: string) {
+	let result = mapName.toLowerCase().replace(/[^a-z0-9]/g, "-");
 	// need to loop, in some cases, since regex doesn't reprocess "---" as two sets of "--".
 	while (result.Contains("--")) {
 		result = result.replace(/--/g, "-");
 	}
-	result = `${result.TrimStart("-").TrimEnd("-")}.${map.id.toString()}`;
-	return result;
+	const trimmed = result.TrimStart("-").TrimEnd("-");
+	return trimmed ? `${trimmed}.${mapID}` : mapID;
+}
+
+export function GetURLStrForMap(mapID: string) {
+	const map = GetMap(mapID);
+	if (map == null) return mapID.toString();
+	return GetURLSlugForMap(map.id.toString(), map.name);
+}
+
+export function GetURLForMapNodePath(mapID: string, mapName: string, path: string) {
+	const url = new VURL();
+	if (mapID == globalMapID) {
+		url.pathNodes.push("global", "map");
+	} else {
+		url.pathNodes.push("debates", GetURLSlugForMap(mapID, mapName));
+	}
+	url.SetQueryVar("s", path);
+	// preserve active dev/environment routing flags so opening in a new tab hits the same backend/db
+	if (store.main.urlExtraStr) url.SetQueryVar("extra", store.main.urlExtraStr);
+	if (store.main.envOverride) url.SetQueryVar("env", store.main.envOverride);
+	if (store.main.dbOverride) url.SetQueryVar("db", store.main.dbOverride);
+	for (const param of store.main.urlOtherFlags) {
+		url.SetQueryVar(param.name, param.value);
+	}
+	return url.toString({domain: false});
 }
 
 export function GetURLStrForNode(node: NodeL2) {

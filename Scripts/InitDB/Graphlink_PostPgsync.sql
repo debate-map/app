@@ -53,6 +53,7 @@ CREATE VIEW app.my_node_links WITH (security_barrier=off)
 -- ==========
 
 CREATE INDEX IF NOT EXISTS nodelinks_parent_child ON app."nodeLinks" USING btree (parent, child);
+CREATE INDEX IF NOT EXISTS nodelinks_child_parent ON app."nodeLinks" USING btree (child, parent);
 CREATE INDEX IF NOT EXISTS node_link_access_idx ON app."nodeLinks" USING gin ("c_accessPolicyTargets");
 
 CREATE INDEX IF NOT EXISTS node_phrasings_access_idx ON app."nodePhrasings" USING gin ("c_accessPolicyTargets");
