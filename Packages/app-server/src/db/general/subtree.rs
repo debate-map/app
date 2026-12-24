@@ -1,6 +1,6 @@
 use deadpool_postgres::{Client, Pool, Transaction};
 use futures_util::{Future, Stream, StreamExt, TryFutureExt, TryStreamExt, stream};
-use graphlink_rust::{AccessorContext, DataAnchor, DataAnchorFor1, FilterInput, GQLError, IndexMapAGQL, QueryFilter, SQLFragment, SubError, VecLenU32, start_read_transaction, to_sub_err};
+use graphlink_rust::{AccessorContext, DataAnchor, DataAnchorFor1, FilterInput, GQLError, IndexMapAGQL, QueryFilter, SQLFragment, SubError, VecLenU32, get_app_state_from_gql_ctx, start_read_transaction, to_sub_err, try_get_user_jwt_data_from_gql_ctx};
 use lazy_static::lazy_static;
 use rust_shared::anyhow::{Context, Error, anyhow};
 use rust_shared::async_graphql::{self, EmptySubscription, ID, InputObject, Object, OutputType, Schema, SimpleObject, Subscription, scalar};
@@ -12,9 +12,9 @@ use rust_shared::serde;
 use rust_shared::serde::{Deserialize, Serialize};
 use rust_shared::serde_json::json;
 use rust_shared::tokio::sync::RwLock;
-use rust_shared::tokio_postgres::Row;
+use rust_shared::tokio_postgres::{IsolationLevel, Row};
 use rust_shared::utils::type_aliases::JSONValue;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::Path;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -108,6 +108,19 @@ impl From<Row> for PathNodeFromDB {
 	fn from(row: Row) -> Self { postgres_row_to_struct(row).unwrap() }
 }
 
+#[derive(SimpleObject, Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct MapWithNodePaths {
+	pub map_id: String,
+	pub map_name: String,
+	pub paths: Vec<String>,
+	pub truncated: bool,
+}
+
+#[derive(SimpleObject, Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct NodeMapPathsResult {
+	pub maps: Vec<MapWithNodePaths>,
+}
+
 #[derive(Default)]
 pub struct QueryShard_General_Subtree;
 #[Object]
@@ -174,6 +187,18 @@ impl QueryShard_General_Subtree {
 		let actor = get_user_info_from_gql_ctx(gql_ctx, &ctx).await?;
 		let (_subcommands, prepared_data) = get_prepared_data_for_deleting_subtree(&ctx, &actor, input, NoExtras::default()).await?;
 		Ok(prepared_data)
+	}
+
+	async fn node_map_paths(&self, gql_ctx: &async_graphql::Context<'_>, node_id: String, max_depth: Option<i32>, max_paths_per_map: Option<i32>) -> Result<NodeMapPathsResult, GQLError> {
+		let mut anchor = DataAnchorFor1::empty();
+		let db_pool = &get_app_state_from_gql_ctx(gql_ctx).db_pool;
+		let user = try_get_user_jwt_data_from_gql_ctx(gql_ctx).await?;
+		let ctx = AccessorContext::new_read_base(&mut anchor, Some(gql_ctx), db_pool, user, false, IsolationLevel::ReadCommitted).await?;
+
+		let max_depth_clamped = max_depth.unwrap_or(DEFAULT_NODE_MAP_PATHS_MAX_DEPTH).clamp(1, MAX_NODE_MAP_PATHS_DEPTH) as usize;
+		let max_paths_clamped = max_paths_per_map.unwrap_or(DEFAULT_NODE_MAP_PATHS_PER_MAP).clamp(1, MAX_NODE_MAP_PATHS_PER_MAP) as usize;
+		let result = get_node_map_paths(&ctx, &node_id, max_depth_clamped, max_paths_clamped).await?;
+		Ok(result)
 	}
 }
 
@@ -324,4 +349,325 @@ async fn get_prepared_data_for_deleting_subtree(ctx: &AccessorContext<'_>, _acto
 		nodes_to_delete_creator_ids: IndexMapAGQL(nodes_to_delete_creator_ids),
 		nodes_to_delete_creation_times,
 	}))
+}
+
+const DEFAULT_NODE_MAP_PATHS_MAX_DEPTH: i32 = 100;
+const MAX_NODE_MAP_PATHS_DEPTH: i32 = 100;
+const DEFAULT_NODE_MAP_PATHS_PER_MAP: i32 = 20;
+const MAX_NODE_MAP_PATHS_PER_MAP: i32 = 50;
+const MAX_NODE_MAP_PATHS_ANCESTORS: i64 = 20_000;
+const MAX_NODE_MAP_PATHS_STATES_PER_MAP: usize = 10_000;
+const MAX_NODE_MAP_PATHS_TOTAL_STATES: usize = 50_000;
+
+const NODE_MAP_PATHS_SQL: &str = r#"
+	WITH RECURSIVE anc(id) AS (
+		SELECT n.id
+		FROM app.nodes n
+		WHERE n.id = $1
+		UNION
+		SELECT nl.parent
+		FROM anc a
+		JOIN app."nodeLinks" nl ON nl.child = a.id
+		JOIN app.nodes p ON p.id = nl.parent
+	),
+	anc_ids AS (
+		SELECT id FROM anc LIMIT $2
+	)
+	SELECT kind, col1, col2, col3 FROM (
+		SELECT DISTINCT
+			'edge'::text AS kind,
+			nl.parent AS col1,
+			nl.child AS col2,
+			''::text AS col3
+		FROM app."nodeLinks" nl
+		JOIN anc_ids p ON p.id = nl.parent
+		JOIN anc_ids c ON c.id = nl.child
+	) edges
+	UNION ALL
+	SELECT
+		'map'::text AS kind,
+		m.id AS col1,
+		m.name AS col2,
+		m."rootNode" AS col3
+	FROM app.maps m
+	JOIN anc_ids a ON a.id = m."rootNode"
+"#;
+
+async fn get_node_map_paths(ctx: &AccessorContext<'_>, node_id: &str, max_depth: usize, max_paths_per_map: usize) -> Result<NodeMapPathsResult, Error> {
+	let max_depth_safe = max_depth.clamp(1, MAX_NODE_MAP_PATHS_DEPTH as usize);
+	let max_paths_safe = max_paths_per_map.clamp(1, MAX_NODE_MAP_PATHS_PER_MAP as usize);
+	let rows: Vec<Row> = ctx.tx.query_raw(NODE_MAP_PATHS_SQL, params(&[&node_id, &MAX_NODE_MAP_PATHS_ANCESTORS])).await?.try_collect().await?;
+
+	let mut edges: Vec<(String, String)> = Vec::new();
+	let mut maps: Vec<(String, String, String)> = Vec::new();
+	for row in rows {
+		let kind: String = row.try_get(0)?;
+		let col1: String = row.try_get(1)?;
+		let col2: String = row.try_get(2)?;
+		let col3: String = row.try_get(3)?;
+		if kind == "edge" {
+			edges.push((col1, col2));
+		} else if kind == "map" {
+			maps.push((col1, col2, col3));
+		}
+	}
+
+	Ok(build_node_map_paths(node_id, &edges, &maps, max_depth_safe, max_paths_safe, MAX_NODE_MAP_PATHS_STATES_PER_MAP, MAX_NODE_MAP_PATHS_TOTAL_STATES))
+}
+
+struct BfsState<'a> {
+	node: &'a str,
+	parent: Option<usize>,
+	depth: usize,
+}
+
+fn compute_min_dist_to_target<'a>(target_node_id: &'a str, stop_at_root: Option<&'a str>, parents_by_child: &HashMap<&'a str, Vec<&'a str>>) -> HashMap<&'a str, usize> {
+	let mut dist: HashMap<&'a str, usize> = HashMap::new();
+	let mut rev_queue: VecDeque<&'a str> = VecDeque::new();
+	dist.insert(target_node_id, 0);
+	rev_queue.push_back(target_node_id);
+
+	while let Some(curr) = rev_queue.pop_front() {
+		// When computing distances for a specific map root that has incoming edges (cycles or nested maps),
+		// do not expand past `root` so nodes that can only reach `target` by looping back through `root` are excluded.
+		if stop_at_root == Some(curr) {
+			continue;
+		}
+		let curr_dist = dist[curr];
+		if let Some(parents) = parents_by_child.get(curr) {
+			for &parent in parents {
+				if !dist.contains_key(parent) {
+					dist.insert(parent, curr_dist + 1);
+					rev_queue.push_back(parent);
+				}
+			}
+		}
+	}
+	dist
+}
+
+fn state_contains_node(states: &[BfsState<'_>], mut state_idx: usize, needle: &str) -> bool {
+	loop {
+		let Some(state) = states.get(state_idx) else {
+			return false;
+		};
+		if state.node == needle {
+			return true;
+		}
+		match state.parent {
+			Some(p) => state_idx = p,
+			None => return false,
+		}
+	}
+}
+
+fn reconstruct_path(states: &[BfsState<'_>], mut state_idx: usize) -> String {
+	let mut parts: Vec<&str> = Vec::new();
+	loop {
+		let Some(state) = states.get(state_idx) else {
+			break;
+		};
+		parts.push(state.node);
+		match state.parent {
+			Some(p) => state_idx = p,
+			None => break,
+		}
+	}
+	parts.reverse();
+	parts.join("/")
+}
+
+fn build_node_map_paths(target_node_id: &str, edges: &[(String, String)], maps: &[(String, String, String)], max_depth: usize, max_paths_per_map: usize, max_states_per_map: usize, max_total_states: usize) -> NodeMapPathsResult {
+	let mut children_sets: HashMap<&str, HashSet<&str>> = HashMap::new();
+	let mut parents_by_child: HashMap<&str, Vec<&str>> = HashMap::new();
+	for (parent, child) in edges {
+		if children_sets.entry(parent.as_str()).or_default().insert(child.as_str()) {
+			parents_by_child.entry(child.as_str()).or_default().push(parent.as_str());
+		}
+	}
+
+	let mut children_by_parent: HashMap<&str, Vec<&str>> = HashMap::with_capacity(children_sets.len());
+	for (parent, children) in children_sets {
+		let mut sorted_children: Vec<&str> = children.into_iter().collect();
+		sorted_children.sort_unstable();
+		children_by_parent.insert(parent, sorted_children);
+	}
+
+	// Global shortest distances to target (reused directly for roots without incoming edges).
+	let global_min_dist = compute_min_dist_to_target(target_node_id, None, &parents_by_child);
+
+	let mut sorted_maps: Vec<(&(String, String, String), String)> = maps.iter().map(|m| (m, m.1.to_lowercase())).collect();
+	sorted_maps.sort_by(|a, b| a.1.cmp(&b.1).then_with(|| a.0.0.cmp(&b.0.0)));
+
+	let mut global_states_used: usize = 0;
+	let mut result_maps: Vec<MapWithNodePaths> = Vec::new();
+
+	for ((map_id, map_name, root_node_id), _) in sorted_maps {
+		if !global_min_dist.contains_key(root_node_id.as_str()) {
+			continue;
+		}
+
+		// If the map root has incoming edges (nested map or cycle), compute root-scoped distances so dead-end cycle nodes
+		// that can only reach target by re-entering `root_node_id` are excluded.
+		let per_map_min_dist;
+		let min_dist = if parents_by_child.contains_key(root_node_id.as_str()) {
+			per_map_min_dist = compute_min_dist_to_target(target_node_id, Some(root_node_id.as_str()), &parents_by_child);
+			&per_map_min_dist
+		} else {
+			&global_min_dist
+		};
+
+		let Some(&root_min_dist) = min_dist.get(root_node_id.as_str()) else {
+			continue;
+		};
+		if root_min_dist > max_depth || global_states_used >= max_total_states {
+			result_maps.push(MapWithNodePaths { map_id: map_id.clone(), map_name: map_name.clone(), paths: vec![], truncated: true });
+			continue;
+		}
+
+		let mut paths: Vec<String> = Vec::new();
+		let mut truncated = false;
+		let mut states: Vec<BfsState<'_>> = vec![BfsState { node: root_node_id.as_str(), parent: None, depth: 0 }];
+		global_states_used += 1;
+		let mut queue: VecDeque<usize> = VecDeque::from([0]);
+
+		let mut hit_budget = false;
+		while let Some(state_idx) = queue.pop_front() {
+			let Some(state) = states.get(state_idx) else {
+				continue;
+			};
+			let curr = state.node;
+			let depth = state.depth;
+
+			if curr == target_node_id {
+				if paths.len() < max_paths_per_map {
+					paths.push(reconstruct_path(&states, state_idx));
+				} else {
+					truncated = true;
+					break;
+				}
+				continue;
+			}
+
+			if let Some(children) = children_by_parent.get(curr) {
+				for &child in children {
+					let Some(&rem_dist) = min_dist.get(child) else {
+						continue;
+					};
+					// Only emit simple paths (protects against cycles in graph data).
+					if state_contains_node(&states, state_idx, child) {
+						continue;
+					}
+					let next_depth = depth + 1;
+					if next_depth + rem_dist > max_depth {
+						truncated = true;
+						continue;
+					}
+					if states.len() >= max_states_per_map || global_states_used >= max_total_states {
+						truncated = true;
+						hit_budget = true;
+						break;
+					}
+					let next_idx = states.len();
+					states.push(BfsState { node: child, parent: Some(state_idx), depth: next_depth });
+					global_states_used += 1;
+					queue.push_back(next_idx);
+				}
+			}
+			if hit_budget {
+				break;
+			}
+		}
+
+		if !paths.is_empty() || truncated {
+			result_maps.push(MapWithNodePaths { map_id: map_id.clone(), map_name: map_name.clone(), paths, truncated });
+		}
+	}
+
+	NodeMapPathsResult { maps: result_maps }
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	fn e(p: &str, c: &str) -> (String, String) {
+		(p.to_owned(), c.to_owned())
+	}
+	fn m(id: &str, name: &str, root: &str) -> (String, String, String) {
+		(id.to_owned(), name.to_owned(), root.to_owned())
+	}
+
+	#[test]
+	fn finds_multiple_maps_via_shared_ancestor() {
+		// target `T` has a single parent `S`, which is linked into both Map A (`R1`) and Map B (`R2`).
+		let edges = vec![e("R1", "A"), e("A", "S"), e("R2", "S"), e("S", "T")];
+		let maps = vec![m("m2", "Beta Map", "R2"), m("m1", "Alpha Map", "R1")];
+		let res = build_node_map_paths("T", &edges, &maps, 100, 20, 10_000, 50_000);
+		assert_eq!(res.maps.len(), 2);
+		assert_eq!(res.maps[0], MapWithNodePaths { map_id: "m1".to_owned(), map_name: "Alpha Map".to_owned(), paths: vec!["R1/A/S/T".to_owned()], truncated: false });
+		assert_eq!(res.maps[1], MapWithNodePaths { map_id: "m2".to_owned(), map_name: "Beta Map".to_owned(), paths: vec!["R2/S/T".to_owned()], truncated: false });
+	}
+
+	#[test]
+	fn handles_diamond_paths_and_cycles_without_false_truncation() {
+		// Diamond `R -> {A, B} -> C -> T` plus a cycle `C -> A` and `T -> R`
+		let edges = vec![e("R", "A"), e("R", "B"), e("A", "C"), e("B", "C"), e("C", "T"), e("C", "A"), e("T", "R")];
+		let maps = vec![m("m1", "Diamond", "R")];
+		let res = build_node_map_paths("T", &edges, &maps, 100, 20, 10_000, 50_000);
+		assert_eq!(res.maps.len(), 1);
+		assert_eq!(res.maps[0].paths, vec!["R/A/C/T".to_owned(), "R/B/C/T".to_owned()]);
+		assert!(!res.maps[0].truncated);
+
+		// Cycle feeding back into root (`B -> C -> R`) at exact `max_depth = 2` must NOT falsely flag truncated=true
+		let cycle_edges = vec![e("R", "T"), e("R", "B"), e("B", "T"), e("B", "C"), e("C", "R")];
+		let cycle_res = build_node_map_paths("T", &cycle_edges, &maps, 2, 20, 10_000, 50_000);
+		assert_eq!(cycle_res.maps[0].paths, vec!["R/T".to_owned(), "R/B/T".to_owned()]);
+		assert!(!cycle_res.maps[0].truncated);
+	}
+
+	#[test]
+	fn handles_nested_maps_and_root_target() {
+		// Outer map `M_out` root `R_out` contains inner map `M_in` root `R_in`, which contains `T`.
+		let edges = vec![e("R_out", "R_in"), e("R_in", "T")];
+		let maps = vec![m("m_out", "Outer", "R_out"), m("m_in", "Inner", "R_in")];
+		let res = build_node_map_paths("T", &edges, &maps, 100, 20, 10_000, 50_000);
+		assert_eq!(res.maps.len(), 2);
+		assert_eq!(res.maps[0].paths, vec!["R_in/T".to_owned()]);
+		assert_eq!(res.maps[1].paths, vec!["R_out/R_in/T".to_owned()]);
+
+		// Target is itself a map root
+		let root_res = build_node_map_paths("R_in", &edges, &maps, 100, 20, 10_000, 50_000);
+		assert_eq!(root_res.maps[0].paths, vec!["R_in".to_owned()]);
+		assert_eq!(root_res.maps[1].paths, vec!["R_out/R_in".to_owned()]);
+	}
+
+	#[test]
+	fn enforces_exact_truncation_budgets_and_ignores_unreachable_maps() {
+		let edges = vec![e("R", "A"), e("R", "B"), e("R", "C"), e("A", "T"), e("B", "T"), e("C", "T"), e("R_other", "X")];
+		let maps = vec![m("m1", "ManyPaths", "R"), m("m_unreach", "Unrelated", "R_other")];
+
+		// Exact boundary (3 paths with limit 3 -> not truncated)
+		let exact = build_node_map_paths("T", &edges, &maps, 100, 3, 10_000, 50_000);
+		assert_eq!(exact.maps.len(), 1);
+		assert_eq!(exact.maps[0].paths.len(), 3);
+		assert!(!exact.maps[0].truncated);
+
+		// Truncated (3 paths with limit 2 -> truncated = true, 2 paths returned)
+		let capped = build_node_map_paths("T", &edges, &maps, 100, 2, 10_000, 50_000);
+		assert_eq!(capped.maps.len(), 1);
+		assert_eq!(capped.maps[0].paths.len(), 2);
+		assert!(capped.maps[0].truncated);
+
+		// Max depth too shallow (distance 2 with max_depth 1 -> truncated = true, 0 paths)
+		let shallow = build_node_map_paths("T", &edges, &maps, 1, 20, 10_000, 50_000);
+		assert_eq!(shallow.maps.len(), 1);
+		assert!(shallow.maps[0].paths.is_empty());
+		assert!(shallow.maps[0].truncated);
+
+		// Tight per-map & global state budget still terminates cleanly and reports affected maps as truncated
+		let budgeted = build_node_map_paths("T", &edges, &maps, 100, 20, 2, 2);
+		assert_eq!(budgeted.maps.len(), 1);
+		assert!(budgeted.maps[0].truncated);
+	}
 }
