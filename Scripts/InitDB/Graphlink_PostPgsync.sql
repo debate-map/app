@@ -71,6 +71,12 @@ CREATE INDEX IF NOT EXISTS node_tags_nodes_idx ON app."nodeTags" USING gin (node
 
 CREATE INDEX IF NOT EXISTS "idx_node_labels__label" ON app."nodeLabels" ("label");
 
+CREATE INDEX IF NOT EXISTS map_node_edits_map_node_idx ON app."mapNodeEdits" USING btree (map, node);
+CREATE INDEX IF NOT EXISTS map_node_edits_map_time_idx ON app."mapNodeEdits" USING btree (map, time DESC, id DESC);
+CREATE INDEX IF NOT EXISTS subscriptions_node_idx ON app.subscriptions USING btree (node);
+CREATE INDEX IF NOT EXISTS command_runs_runtime_idx ON app."commandRuns" USING btree ("runTime" DESC, id DESC);
+CREATE INDEX IF NOT EXISTS node_ratings_node_type_idx ON app."nodeRatings" USING btree (node, type);
+
 -- constraints: the c_accessPolicyTargets checks and the subscriptions and nodeLabels unique keys from Tables/*.sql, added only when missing
 -- ==========
 

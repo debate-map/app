@@ -106,10 +106,10 @@ pub enum NodeDeleteAssertionError {
 	HasChildren(ID),
 
 	/// Errors that are more generic and caused by some operation
-	/// rather than some constraint check Eg. getting data from the db
-	/// We'll preserve their error message and return it as a string.
-	#[error("{}", .0)]
-	Unknown(String),
+	/// rather than some constraint check (eg. getting data from the db).
+	/// Transparently wraps `anyhow::Error` so typed DB errors (eg. 40001/40P01) remain inspectable for retries.
+	#[error(transparent)]
+	Unknown(#[from] Error),
 }
 
 // sync:js[CheckUserCanDeleteNode]
@@ -118,7 +118,13 @@ pub async fn assert_user_can_delete_node(ctx: &AccessorContext<'_>, actor: &User
 	let skip_perm_check = for_recursive_comments_delete && node.r#type == NodeType::comment;
 	if !skip_perm_check {
 		// first check generic delete permissions
-		assert_user_can_delete(&ctx, &actor, node).await.map_err(|_| NodeDeleteAssertionError::NoPermission(node.id.clone()))?;
+		assert_user_can_delete(&ctx, &actor, node).await.map_err(|e| {
+			if graphlink_rust::is_pg_retryable_concurrency_error(&e) || graphlink_rust::has_pg_db_error(&e) {
+				NodeDeleteAssertionError::Unknown(e)
+			} else {
+				NodeDeleteAssertionError::NoPermission(node.id.clone())
+			}
+		})?;
 		//	let base_text = format!("Cannot delete node #{}, since ", node.id.as_str());
 		//
 		//	// todo: I think this should be removed now, since permissions are handled by generic access-policy check above
@@ -127,17 +133,17 @@ pub async fn assert_user_can_delete_node(ctx: &AccessorContext<'_>, actor: &User
 		}
 	}
 
-	let parent_links = get_node_links(ctx, None, Some(node.id.as_str())).await.map_err(|e| NodeDeleteAssertionError::Unknown(e.to_string()))?;
+	let parent_links = get_node_links(ctx, None, Some(node.id.as_str())).await.map_err(NodeDeleteAssertionError::Unknown)?;
 
 	if parent_links.into_iter().map(|a| a.parent).filter(|a| !parents_to_ignore.contains(a)).collect::<Vec<String>>().len() > 1 {
 		return Err(NodeDeleteAssertionError::HasMultipleParents(node.id.clone()));
 	}
 
-	if is_root_node(ctx, &node).await.map_err(|e| NodeDeleteAssertionError::Unknown(e.to_string()))? && !for_map_delete {
+	if is_root_node(ctx, &node).await.map_err(NodeDeleteAssertionError::Unknown)? && !for_map_delete {
 		return Err(NodeDeleteAssertionError::IsRootNode(node.id.clone()));
 	}
 
-	let child_links = get_node_links(ctx, Some(node.id.as_str()), None).await.map_err(|e| NodeDeleteAssertionError::Unknown(e.to_string()))?;
+	let child_links = get_node_links(ctx, Some(node.id.as_str()), None).await.map_err(NodeDeleteAssertionError::Unknown)?;
 	if child_links.into_iter().map(|a| a.child).filter(|a| !children_to_ignore.contains(a)).next().is_some() {
 		return Err(NodeDeleteAssertionError::HasChildren(node.id.clone()));
 	}

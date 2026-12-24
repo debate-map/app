@@ -1,9 +1,9 @@
-use graphlink_rust::{AccessorContext, DataAnchorFor1, QueryFilter, ToOwnedV, get_db_entries, get_db_entry, new_uuid_v4_as_b64, time_since_epoch_ms_i64};
+use graphlink_rust::{AccessorContext, DBPool, DataAnchorFor1, QueryFilter, ToOwnedV, get_db_entry_base, new_uuid_v4_as_b64, time_since_epoch_ms_i64};
 use rust_shared::{
 	anyhow::{Error, anyhow},
 	async_graphql::ID,
-	itertools::Itertools,
 	serde_json::json,
+	tokio_postgres::IsolationLevel,
 	utils::type_aliases::JSONValue,
 };
 use tracing::error;
@@ -31,7 +31,13 @@ pub async fn record_command_run(ctx: &AccessorContext<'_>, actor: &User, command
 	let actor_hidden = get_user_hidden(ctx, actor.id.as_str()).await?;
 	let make_public_base = actor_hidden.addToStream;
 
-	ctx.with_rls_disabled(|| async { trim_old_command_runs(ctx).await }, Some("Failed to perform trimming of old command-runs.")).await?;
+	// Trim old command-runs post-commit at READ COMMITTED so we don't acquire a table-wide SIReadLock
+	// on "commandRuns" inside every SERIALIZABLE command transaction (which causes rw-dependency 40001s between unrelated commands).
+	if ctx.supports_post_commit_tasks() && !ctx.only_validate {
+		ctx.add_post_commit_task(|db_pool: DBPool| async move { trim_old_command_runs_on_pool(&db_pool).await });
+	} else if !ctx.only_validate {
+		ctx.with_rls_disabled(|| async { trim_old_command_runs_in_tx(ctx).await }, Some("Failed to perform trimming of old command-runs.")).await?;
+	}
 
 	let id = new_uuid_v4_as_b64();
 
@@ -55,7 +61,8 @@ pub async fn record_command_run(ctx: &AccessorContext<'_>, actor: &User, command
 	ctx.with_rls_disabled(
 		|| async {
 			for node in involved_nodes {
-				let subscription = get_db_entry::<Subscription>(
+				// Use `get_db_entry_base` so Postgres errors (eg. 40001) propagate instead of leaving the transaction aborted.
+				let subscription = get_db_entry_base::<Subscription>(
 					&ctx,
 					"subscriptions",
 					&Some(json!({
@@ -63,9 +70,9 @@ pub async fn record_command_run(ctx: &AccessorContext<'_>, actor: &User, command
 						"user": {"notEqualTo": actor.id.to_string()}
 					})),
 				)
-				.await;
+				.await?;
 
-				if let Ok(subscription) = subscription {
+				if let Some(subscription) = subscription {
 					if (subscription.addChildNode && command_name == "addChildNode")
 						|| (subscription.addNodeLink && command_name == "addNodeLink")
 						|| (subscription.addNodeRevision && command_name == "addNodeRevision")
@@ -87,40 +94,38 @@ pub async fn record_command_run(ctx: &AccessorContext<'_>, actor: &User, command
 	Ok(())
 }
 
-/// Helper function to keep command-runs collection from growing beyond X entries. (this implementation isn't great, but better than nothing for now)
-async fn trim_old_command_runs(ctx: &AccessorContext<'_>) -> Result<(), Error> {
-	// this is an alternative way to have an admin-access transaction temporarily (commented since more complex)
-	/*let gql_ctx = ctx.gql_ctx.unwrap();
-	let mut anchor = DataAnchorFor1::empty(); // holds pg-client
-	let ctx_admin = AccessorContext::new_write(&mut anchor, gql_ctx, false).await?;*/
+const TRIM_COMMAND_RUNS_ADVISORY_LOCK_KEY: i64 = 734_092_817_410_293_847;
 
-	let command_runs: Vec<CommandRun> = get_db_entries(ctx, "commandRuns", &None).await?;
-	let command_runs_to_remove = command_runs
-		.into_iter()
-		.enumerate()
-		// sort by run-time, descending (so that latest ones are first)
-		.sorted_by_cached_key(|a| -a.1.runTime)
-		.filter(|(index, commandRun)| {
-			// keep the most recent 100 entries
-			if index < &100 {
-				return false;
-			}
+const TRIM_OLD_COMMAND_RUNS_SQL: &str = r#"
+	DELETE FROM "commandRuns"
+	WHERE id IN (
+		SELECT id FROM (
+			SELECT id, "runTime", ROW_NUMBER() OVER (ORDER BY "runTime" DESC, id DESC) AS rn
+			FROM "commandRuns"
+		) sub
+		WHERE rn > 100 AND (rn > 1000 OR "runTime" < $1::bigint)
+		ORDER BY "runTime" ASC, id ASC
+		LIMIT 10
+	)
+"#;
 
-			// keep entries created in the last 3 days (so long as the total count is less than 1000)
-			let timeSinceRun = time_since_epoch_ms_i64() - commandRun.runTime;
-			if timeSinceRun < 3 * 24 * 60 * 60 * 1000 && index < &1000 {
-				return false;
-			}
+/// Keeps the most recent 100 command-runs always, plus entries from the last 3 days up to 1000 total, deleting at most 10 oldest per run.
+async fn trim_old_command_runs_on_pool(db_pool: &DBPool) -> Result<(), Error> {
+	let mut client = db_pool.get().await?;
+	let tx = client.build_transaction().isolation_level(IsolationLevel::ReadCommitted).start().await?;
+	// Non-blocking advisory lock so concurrent bursts skip redundant window-sorts and avoid delete deadlocks.
+	let acquired: bool = tx.query_one("SELECT pg_try_advisory_xact_lock($1)", &[&TRIM_COMMAND_RUNS_ADVISORY_LOCK_KEY]).await?.get(0);
+	if !acquired {
+		return Ok(());
+	}
+	let cutoff_ms = time_since_epoch_ms_i64() - 3 * 24 * 60 * 60 * 1000;
+	tx.execute(TRIM_OLD_COMMAND_RUNS_SQL, &[&cutoff_ms]).await?;
+	tx.commit().await?;
+	Ok(())
+}
 
-			// delete the rest
-			return true;
-		})
-		// for now, limit command-runs-to-remove to the oldest 10 entries (else server can be overwhelmed and crash; exact diagnosis unknown, but happened for case of 227-at-once)
-		.rev()
-		.take(10)
-		.collect_vec();
-
-	let command_run_ids_to_remove = command_runs_to_remove.iter().map(|commandRun| commandRun.1.id.to_string()).collect_vec();
-	ctx.tx.execute(r#"DELETE FROM "commandRuns" WHERE id = ANY($1)"#, &[&command_run_ids_to_remove]).await?;
+async fn trim_old_command_runs_in_tx(ctx: &AccessorContext<'_>) -> Result<(), Error> {
+	let cutoff_ms = time_since_epoch_ms_i64() - 3 * 24 * 60 * 60 * 1000;
+	ctx.tx.execute(TRIM_OLD_COMMAND_RUNS_SQL, &[&cutoff_ms]).await?;
 	Ok(())
 }

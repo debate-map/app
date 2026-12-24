@@ -11,7 +11,7 @@ use crate::db::{
 	_shared::access_policy_target::AccessPolicyTarget,
 	access_policies::get_system_access_policy,
 	node_links::ClaimForm,
-	node_ratings::{NodeRating, get_node_rating_by_user, get_node_rating_by_user_base, get_node_ratings, get_node_ratings_base, get_rating_average, get_rating_average_base},
+	node_ratings::{NodeRating, get_node_rating_by_user, get_node_rating_by_user_base, get_node_ratings, get_node_ratings_base, get_rating_average, get_rating_average_base, try_get_node_rating_by_user_base},
 	node_ratings_::_node_rating_type::NodeRatingType,
 	nodes_::_node::{ArgumentType, Node, get_node_form},
 };
@@ -24,9 +24,9 @@ pub async fn get_argument_impact_pseudo_rating(ctx: &AccessorContext<'_>, argume
 
 	let mut premise_probabilities = vec![];
 	for premise in premises {
-		let rating_value = match get_node_rating_by_user_base(ctx, premise.id.as_str(), NodeRatingType::truth, user_id).await {
-			Ok(rating) => rating.value,
-			Err(_) => match use_average_for_missing {
+		let rating_value = match try_get_node_rating_by_user_base(ctx, premise.id.as_str(), NodeRatingType::truth, user_id).await? {
+			Some(rating) => rating.value,
+			None => match use_average_for_missing {
 				true => get_rating_average_base(ctx, premise.id.as_str(), NodeRatingType::truth, None).await?,
 				false => bail!("Premise node #{} has no truth rating by user {}.", premise.id.as_str(), user_id),
 			},
@@ -55,9 +55,9 @@ pub async fn get_argument_impact_pseudo_rating(ctx: &AccessorContext<'_>, argume
 		None => return Err(anyhow!("Argument node's `argumentType` field was set to null!")),
 	};
 
-	let relevance: f64 = match get_node_rating_by_user_base(ctx, argument.id.as_str(), NodeRatingType::relevance, user_id).await {
-		Ok(rating) => rating.value,
-		Err(_) => match use_average_for_missing {
+	let relevance: f64 = match try_get_node_rating_by_user_base(ctx, argument.id.as_str(), NodeRatingType::relevance, user_id).await? {
+		Some(rating) => rating.value,
+		None => match use_average_for_missing {
 			true => get_rating_average_base(ctx, &argument.id, NodeRatingType::relevance, None).await?,
 			false => bail!("Argument node #{} has no relevance rating by user {}.", argument.id.as_str(), user_id),
 		},
@@ -124,8 +124,10 @@ pub async fn get_argument_impact_pseudo_ratings(ctx: &AccessorContext<'_>, argum
 	}
 
 	for user_id in &users_who_rated_arg_and_premises {
-		if let Ok(impact_rating) = get_argument_impact_pseudo_rating(ctx, &argument, &premises, user_id, use_average_for_missing).await {
-			result.push(impact_rating);
+		match get_argument_impact_pseudo_rating(ctx, &argument, &premises, user_id, use_average_for_missing).await {
+			Ok(impact_rating) => result.push(impact_rating),
+			Err(err) if graphlink_rust::is_pg_retryable_concurrency_error(&err) || graphlink_rust::has_pg_db_error(&err) => return Err(err),
+			Err(_) => {},
 		}
 	}
 

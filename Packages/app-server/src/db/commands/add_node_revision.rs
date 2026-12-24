@@ -8,6 +8,7 @@ use rust_shared::db_constants::SYSTEM_USER_ID;
 use rust_shared::rust_macros::wrap_slow_macros;
 use rust_shared::serde::{Deserialize, Serialize};
 use rust_shared::serde_json::{Value, json};
+use rust_shared::tokio_postgres::IsolationLevel;
 use rust_shared::utils::type_aliases::JSONValue;
 use rust_shared::{anyhow, async_graphql, serde_json};
 use tracing::info;
@@ -92,15 +93,38 @@ pub async fn add_node_revision(ctx: &AccessorContext<'_>, actor: &User, is_root:
 		ctx.tx.execute(r#"DELETE FROM "mapNodeEdits" WHERE map = $1 AND node = $2"#, &[&map_id, &revision.node]).await?;
 
 		// delete old node-edits (ie. older than last 100) for this map, in mapNodeEdits, to avoid table getting too large
-		// (we also limit the number of rows removed to 30, to avoid the possibility of hundreds of rows being removed all at once -- which caused a crash in the past)
-		ctx.tx
-			.execute(
-				r#"DELETE FROM "mapNodeEdits" WHERE id IN (
-			SELECT id FROM "mapNodeEdits" WHERE map = $1 ORDER BY time DESC OFFSET 100 LIMIT 30
-		)"#,
-				&[&map_id],
+		// (run post-commit at READ COMMITTED under rls_obeyer so concurrent edits on different nodes don't collide,
+		// private maps/nodes remain protected by RLS, and materializing candidates first avoids locking the newest 100 rows)
+		let trim_sql = r#"
+			WITH candidates AS MATERIALIZED (
+				SELECT id FROM "mapNodeEdits"
+				WHERE map = $1
+				ORDER BY time DESC, id DESC
+				OFFSET 100 LIMIT 30
+			),
+			locked AS MATERIALIZED (
+				SELECT id FROM "mapNodeEdits"
+				WHERE id IN (SELECT id FROM candidates)
+				FOR UPDATE SKIP LOCKED
 			)
-			.await?;
+			DELETE FROM "mapNodeEdits"
+			WHERE id IN (SELECT id FROM locked)
+		"#;
+		if ctx.supports_post_commit_tasks() && !ctx.only_validate {
+			let map_id_for_trim = map_id.clone();
+			let actor_id_for_rls = actor.id.to_string();
+			ctx.add_post_commit_task(move |db_pool| async move {
+				let mut client = db_pool.get().await?;
+				let tx = client.build_transaction().isolation_level(IsolationLevel::ReadCommitted).start().await?;
+				tx.execute("SELECT set_config('app.current_user_id', $1, true)", &[&actor_id_for_rls]).await?;
+				tx.execute("SET LOCAL ROLE rls_obeyer", &[]).await?;
+				tx.execute(trim_sql, &[&map_id_for_trim]).await?;
+				tx.commit().await?;
+				Ok(())
+			});
+		} else if !ctx.only_validate {
+			ctx.tx.execute(trim_sql, &[&map_id]).await?;
+		}
 
 		// add new node-edit entry
 		let edit = MapNodeEdit {

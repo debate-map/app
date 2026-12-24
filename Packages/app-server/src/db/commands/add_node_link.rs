@@ -39,7 +39,7 @@ wrap_slow_macros! {
 	}
 }
 
-#[derive(InputObject, Serialize, Deserialize)]
+#[derive(InputObject, Serialize, Deserialize, Clone)]
 pub struct AddNodeLinkInput {
 	pub link: NodeLinkInput,
 }
@@ -86,8 +86,11 @@ pub async fn add_node_link(ctx: &AccessorContext<'_>, actor: &User, _is_root: bo
 		ensure!(parent_to_child_links.len() == 0, "Node #{child_id} is already a child of node #{parent_id}.");*/
 
 		if let Err(err) = assert_new_link_is_valid(ctx, &parent_id, &link.child, link.c_childType, link.group, link.polarity, Some(actor)).await {
-			let parent_text = get_first_non_empty_text_in_phrasing_embedded(&get_node_revision(ctx, &parent.c_currentRevision).await?.phrasing);
-			let child_text = get_first_non_empty_text_in_phrasing_embedded(&get_node_revision(ctx, &child.c_currentRevision).await?.phrasing);
+			if graphlink_rust::is_pg_retryable_concurrency_error(&err) || graphlink_rust::has_pg_db_error(&err) {
+				return Err(err);
+			}
+			let parent_text = get_node_revision(ctx, &parent.c_currentRevision).await.ok().and_then(|r| get_first_non_empty_text_in_phrasing_embedded(&r.phrasing));
+			let child_text = get_node_revision(ctx, &child.c_currentRevision).await.ok().and_then(|r| get_first_non_empty_text_in_phrasing_embedded(&r.phrasing));
 			let link_json = serde_json::to_string(&link).unwrap_or_else(|_| "<failed to serialize link>".o());
 			return Err(err.context(format!("New link is invalid. @parent_text({parent_text:?}) @childText({child_text:?}) @link({link_json})")).into());
 		}

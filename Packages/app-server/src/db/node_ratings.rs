@@ -66,9 +66,12 @@ pub async fn get_node_rating_by_user(ctx: &AccessorContext<'_>, node_id: &str, r
 	Ok(result)
 }
 // variant needed to avoid need for async-recursion crate (probably temp)
-pub async fn get_node_rating_by_user_base(ctx: &AccessorContext<'_>, node_id: &str, rating_type: NodeRatingType, user_id: &str) -> Result<NodeRating, Error> {
+pub async fn try_get_node_rating_by_user_base(ctx: &AccessorContext<'_>, node_id: &str, rating_type: NodeRatingType, user_id: &str) -> Result<Option<NodeRating>, Error> {
 	let matches = get_node_ratings_base(ctx, node_id, Some(rating_type), Some(&vec![user_id.to_owned()])).await?;
-	let result: NodeRating = matches.into_iter().nth(0).ok_or(anyhow!("No rating found for the node+ratingType+userID combo."))?;
+	Ok(matches.into_iter().nth(0))
+}
+pub async fn get_node_rating_by_user_base(ctx: &AccessorContext<'_>, node_id: &str, rating_type: NodeRatingType, user_id: &str) -> Result<NodeRating, Error> {
+	let result: NodeRating = try_get_node_rating_by_user_base(ctx, node_id, rating_type, user_id).await?.ok_or(anyhow!("No rating found for the node+ratingType+userID combo."))?;
 	Ok(result)
 }
 
