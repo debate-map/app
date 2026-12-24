@@ -125,7 +125,7 @@ pub struct NodePhrasingInput {
 	pub references: Vec<String>,
 }
 
-#[derive(InputObject, Serialize, Deserialize)]
+#[derive(InputObject, Serialize, Deserialize, Clone)]
 pub struct NodePhrasingUpdates {
 	pub r#type: CanOmit<NodePhrasingType>,
 	#[graphql(name = "text_base")]

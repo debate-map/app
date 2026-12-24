@@ -25,7 +25,7 @@ wrap_slow_macros! {
 	}
 }
 
-#[derive(InputObject, Serialize, Deserialize)]
+#[derive(InputObject, Serialize, Deserialize, Clone)]
 pub struct AddNodeTagInput {
 	pub tag: NodeTagInput,
 }

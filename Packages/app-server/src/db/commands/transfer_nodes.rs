@@ -44,14 +44,14 @@ wrap_slow_macros! {
 	}
 }
 
-#[derive(InputObject, Serialize, Deserialize)]
+#[derive(InputObject, Serialize, Deserialize, Clone)]
 pub struct TransferNodesInput {
 	pub mapID: Option<String>,
 	pub nodes: Vec<NodeInfoForTransfer>,
 	pub incrementEdits: Option<bool>,
 }
 
-#[derive(InputObject, Serialize, Deserialize)]
+#[derive(InputObject, Serialize, Deserialize, Clone)]
 pub struct NodeInfoForTransfer {
 	pub nodeID: Option<String>, // can be null, if transfer is of type "shim"
 	pub oldParentID: Option<String>,

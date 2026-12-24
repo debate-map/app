@@ -54,7 +54,7 @@ pub struct User {
 	pub edits: i32,
 	pub lastEditAt: Option<i64>,
 }
-#[derive(InputObject, Serialize, Deserialize)]
+#[derive(InputObject, Serialize, Deserialize, Clone)]
 pub struct UserUpdates {
 	pub displayName: CanOmit<String>,
 	pub permissionGroups: CanOmit<PermissionGroups>,

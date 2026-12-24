@@ -47,7 +47,7 @@ pub struct ShareInput {
 	pub mapView: JSONValue,
 }
 
-#[derive(InputObject, Serialize, Deserialize)]
+#[derive(InputObject, Serialize, Deserialize, Clone)]
 pub struct ShareUpdates {
 	pub name: CanOmit<String>,
 	//pub r#type: FieldUpdate<ShareType>,

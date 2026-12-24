@@ -11,7 +11,7 @@ use rust_shared::tokio_postgres::Row;
 use rust_shared::{anyhow, async_graphql, serde_json, anyhow::Error};
 use crate::db::commands::_command::command_boilerplate;
 
-#[derive(InputObject, Serialize, Deserialize)]
+#[derive(InputObject, Serialize, Deserialize, Clone)]
 pub struct AddNodeLabelInput {
     pub label: String,
     pub node_id: String,

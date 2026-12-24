@@ -97,7 +97,7 @@ pub struct NodeTagInput {
 	pub cloneHistory: Option<TagComp_CloneHistory>,
 }
 
-#[derive(InputObject, Serialize, Deserialize)]
+#[derive(InputObject, Serialize, Deserialize, Clone)]
 pub struct NodeTagUpdates {
 	pub nodes: CanOmit<Vec<String>>,
 	pub labels: CanNullOrOmit<TagComp_Labels>,

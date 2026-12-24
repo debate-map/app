@@ -139,7 +139,7 @@ pub struct NodeLinkInput {
 	pub polarity: Option<Polarity>,
 }
 
-#[derive(InputObject, Serialize, Deserialize)]
+#[derive(InputObject, Serialize, Deserialize, Clone)]
 pub struct NodeLinkUpdates {
 	pub orderKey: CanOmit<OrderKey>,
 	pub form: CanNullOrOmit<ClaimForm>,

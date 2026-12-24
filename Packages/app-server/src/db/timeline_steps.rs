@@ -88,7 +88,7 @@ pub struct TimelineStepInput {
 	pub extras: CanOmit<JSONValue>,
 }
 
-#[derive(InputObject, Serialize, Deserialize)]
+#[derive(InputObject, Serialize, Deserialize, Clone)]
 pub struct TimelineStepUpdates {
 	pub orderKey: CanOmit<OrderKey>,
 	pub groupID: CanOmit<String>,

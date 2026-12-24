@@ -59,7 +59,7 @@ pub struct TimelineInput {
 	//pub extras: JSONValue,
 }
 
-#[derive(InputObject, Serialize, Deserialize)]
+#[derive(InputObject, Serialize, Deserialize, Clone)]
 pub struct TimelineUpdates {
 	pub accessPolicy: CanOmit<String>,
 	pub name: CanOmit<String>,

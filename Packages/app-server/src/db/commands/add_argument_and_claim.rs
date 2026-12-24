@@ -35,7 +35,7 @@ wrap_slow_macros! {
 	}
 }
 
-#[derive(InputObject, Serialize, Deserialize)]
+#[derive(InputObject, Serialize, Deserialize, Clone)]
 pub struct AddArgumentAndClaimInput {
 	pub mapID: Option<String>,
 	pub argumentParentID: String,

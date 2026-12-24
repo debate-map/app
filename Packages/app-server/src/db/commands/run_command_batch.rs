@@ -53,21 +53,30 @@ wrap_slow_macros! {
 #[Subscription] impl SubscriptionShard_RunCommandBatch {
 	async fn run_command_batch<'a>(&self, gql_ctx: &'a async_graphql::Context<'a>, input: RunCommandBatchInput) -> impl Stream<Item = Result<RunCommandBatchResult, SubError>> + 'a + use<'a> {
 		async_stream::stream! {
-			let mut anchor = DataAnchorFor1::empty(); // holds pg-client
-			let ctx = AccessorContext::new_write_advanced(&mut anchor, gql_ctx, false, Some(false)).await.map_err(to_sub_err)?;
-			let actor = get_user_info_from_gql_ctx(gql_ctx, &ctx).await.map_err(to_sub_err)?;
-
 			let mut last_subcommand_results: Vec<JSONValue> = Vec::new();
-			{
-				let mut stream = Box::pin(run_command_batch(&ctx, &actor, true, input.clone(), NoExtras::default()).await);
-				while let Some(batch_result_so_far) = stream.next().await {
-					let batch_result_so_far = batch_result_so_far?;
-					last_subcommand_results = batch_result_so_far.results.clone();
-					yield Ok(batch_result_so_far);
-				}
-			}
+			let post_commit_tasks = {
+				let mut anchor = DataAnchorFor1::empty(); // holds pg-client
+				let ctx = AccessorContext::new_write_advanced(&mut anchor, gql_ctx, false, Some(false)).await.map_err(to_sub_err)?;
+				ctx.enable_post_commit_tasks();
+				let actor = get_user_info_from_gql_ctx(gql_ctx, &ctx).await.map_err(to_sub_err)?;
 
-			ctx.tx.commit().await.map_err(to_sub_err)?;
+				{
+					let mut stream = Box::pin(run_command_batch(&ctx, &actor, true, input.clone(), NoExtras::default()).await);
+					while let Some(batch_result_so_far) = stream.next().await {
+						let batch_result_so_far = batch_result_so_far?;
+						last_subcommand_results = batch_result_so_far.results.clone();
+						yield Ok(batch_result_so_far);
+					}
+				}
+
+				let tasks = ctx.take_post_commit_tasks();
+				ctx.tx.commit().await.map_err(to_sub_err)?;
+				tasks
+			};
+			if !post_commit_tasks.is_empty() {
+				let db_pool = &graphlink_rust::get_app_state_from_gql_ctx(gql_ctx).db_pool;
+				graphlink_rust::run_post_commit_tasks(post_commit_tasks, db_pool).await;
+			}
 			tracing::info!("Command-batch execution completed. @CommandCount:{}", input.commands.len());
 			yield Ok(RunCommandBatchResult { results: last_subcommand_results, committed: true });
 		}

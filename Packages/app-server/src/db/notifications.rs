@@ -37,7 +37,7 @@ pub struct Notification {
 	pub readTime: Option<i64>,
 }
 
-#[derive(InputObject, Serialize, Deserialize,Debug)]
+#[derive(InputObject, Serialize, Deserialize,Debug, Clone)]
 pub struct NotificationUpdateReadInput {
 	pub readTime: Option<i64>,
 }

@@ -29,7 +29,7 @@ wrap_slow_macros! {
 	}
 }
 
-#[derive(InputObject, Serialize, Deserialize)]
+#[derive(InputObject, Serialize, Deserialize, Clone)]
 pub struct UpdateAccessPolicyInput {
 	pub id: String,
 	pub updates: AccessPolicyUpdates,

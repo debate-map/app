@@ -28,7 +28,7 @@ wrap_slow_macros! {
 	}
 }
 
-#[derive(InputObject, Serialize, Deserialize)]
+#[derive(InputObject, Serialize, Deserialize, Clone)]
 pub struct UpdateTimelineInput {
 	pub id: String,
 	pub updates: TimelineUpdates,

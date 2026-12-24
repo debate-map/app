@@ -70,7 +70,7 @@ pub struct TermInput {
 	pub attachments: Vec<Attachment>,
 }
 
-#[derive(InputObject, Serialize, Deserialize)]
+#[derive(InputObject, Serialize, Deserialize, Clone)]
 pub struct TermUpdates {
 	pub accessPolicy: CanOmit<String>,
 	pub name: CanOmit<String>,

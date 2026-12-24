@@ -58,7 +58,7 @@ pub struct MapInput {
 	pub extras: JSONValue,
 }
 
-#[derive(InputObject, Serialize, Deserialize)]
+#[derive(InputObject, Serialize, Deserialize, Clone)]
 pub struct MapUpdates {
 	pub accessPolicy: CanOmit<String>,
 	pub name: CanOmit<String>,

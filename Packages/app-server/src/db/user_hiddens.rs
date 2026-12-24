@@ -58,7 +58,7 @@ impl UserHidden {
 		Ok(serde_json::from_value(self.extras.clone())?)
 	}
 }
-#[derive(InputObject, Serialize, Deserialize)]
+#[derive(InputObject, Serialize, Deserialize, Clone)]
 pub struct UserHiddenUpdates {
 	pub backgroundID: CanNullOrOmit<String>,
 	#[graphql(name = "backgroundCustom_enabled")]

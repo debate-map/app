@@ -27,7 +27,7 @@ wrap_slow_macros! {
 	}
 }
 
-#[derive(InputObject, Serialize, Deserialize)]
+#[derive(InputObject, Serialize, Deserialize, Clone)]
 pub struct UpdateUserHiddenInput {
 	pub id: String,
 	pub updates: UserHiddenUpdates,

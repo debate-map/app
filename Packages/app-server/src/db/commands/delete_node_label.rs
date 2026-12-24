@@ -14,7 +14,7 @@ use super::_command::{NoExtras};
 
 wrap_slow_macros! {
 
-#[derive(InputObject, Serialize)]
+#[derive(InputObject, Serialize, Clone)]
 pub struct DeleteNodeLabelInput {
     pub node_id: String,
     pub label: String,

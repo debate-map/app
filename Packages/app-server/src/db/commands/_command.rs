@@ -70,8 +70,8 @@ pub async fn delete_db_entry_by_field_value(ctx: &AccessorContext<'_>, table_nam
     let params_as_refs: Vec<&(dyn ToSql + Sync)> = params_wrapped.iter().map(|x| x as &(dyn ToSql + Sync)).collect();
 
     let rows: Vec<Row> = ctx.tx.query_raw(&sql_text, params_as_refs).await
-        .map_err(|err| anyhow!("Got error while running query, for deleting db-entry. @error:{}\n{}", err.to_string(), &debug_info_str))?
-        .try_collect().await.map_err(|err| anyhow!("Got error while collecting results of db-query, for deleting db-entry. @error:{}\n{}", err.to_string(), &debug_info_str))?;
+        .map_err(|err| { let err_str = err.to_string(); Error::new(err).context(format!("Got error while running query, for deleting db-entry. @error:{}\n{}", err_str, &debug_info_str)) })?
+        .try_collect().await.map_err(|err| { let err_str = err.to_string(); Error::new(err).context(format!("Got error while collecting results of db-query, for deleting db-entry. @error:{}\n{}", err_str, &debug_info_str)) })?;
     Ok(rows)
 }
 
@@ -199,25 +199,57 @@ pub fn update_field_of_extras(val_in_updates: CanOmit<JSONValue>, old_val: JSONV
 // Note: I've tried creating two variants of this (a pair of pre and post macros, and a regular function); if wanted for reference, view git history.
 macro_rules! command_boilerplate {
 	($gql_ctx:ident, $input:ident, $only_validate:ident, $command_impl_func:ident) => {
-		let mut anchor = graphlink_rust::DataAnchorFor1::empty(); // holds pg-client
-		let ctx = graphlink_rust::AccessorContext::new_write_advanced(&mut anchor, $gql_ctx, false, $only_validate).await?;
-		let actor = $crate::db::general::sign_in_::jwt_utils::get_user_info_from_gql_ctx($gql_ctx, &ctx).await?;
 		let input_json = serde_json::to_string(&$input)?;
+		let max_retries = graphlink_rust::MAX_COMMAND_CONCURRENCY_RETRIES;
+		let mut attempt: u32 = 0;
+		loop {
+			let attempt_input = $input.clone();
+			// Box::pin the attempt future so debug builds don't blow the Tokio worker stack on deep command chains (eg. add_map -> add_node -> add_node_revision).
+			let exec_res: Result<(_, Vec<graphlink_rust::PostCommitTask>), rust_shared::anyhow::Error> = Box::pin(async {
+				let mut anchor = graphlink_rust::DataAnchorFor1::empty(); // holds pg-client
+				let ctx = graphlink_rust::AccessorContext::new_write_advanced(&mut anchor, $gql_ctx, false, $only_validate).await?;
+				if !$only_validate.unwrap_or(false) {
+					ctx.enable_post_commit_tasks();
+				}
+				let actor = $crate::db::general::sign_in_::jwt_utils::get_user_info_from_gql_ctx($gql_ctx, &ctx).await?;
 
-		let result = $command_impl_func(&ctx, &actor, true, $input, Default::default()).await?;
+				let result = $command_impl_func(&ctx, &actor, true, attempt_input, Default::default()).await?;
 
-		if $only_validate.unwrap_or(false) {
-			// before rolling back, ensure that none of the constraints are violated at this point (we must check manually, since commit is never called)
-			graphlink_rust::trigger_deferred_constraints(&ctx.tx).await?;
+				if $only_validate.unwrap_or(false) {
+					// before rolling back, ensure that none of the constraints are violated at this point (we must check manually, since commit is never called)
+					graphlink_rust::trigger_deferred_constraints(&ctx.tx).await?;
 
-			// the transaction would be rolled-back automatically after this blocks ends, but let's call rollback() explicitly just to be clear/certain
-			ctx.tx.rollback().await?;
-			tracing::info!("Command completed a \"validation only\" run without hitting errors. @Result:{:?} @Input:{} ", result, input_json);
-		} else {
-			ctx.tx.commit().await?;
-			tracing::info!("Command executed. @Result:{:?} @Input:{}", result, input_json);
+					// the transaction would be rolled-back automatically after this blocks ends, but let's call rollback() explicitly just to be clear/certain
+					ctx.tx.rollback().await?;
+					tracing::info!("Command completed a \"validation only\" run without hitting errors. @Result:{:?} @Input:{} ", result, input_json);
+					Ok((result, vec![]))
+				} else {
+					let post_commit_tasks = ctx.take_post_commit_tasks();
+					ctx.tx.commit().await?;
+					tracing::info!("Command executed. @Result:{:?} @Input:{}", result, input_json);
+					Ok((result, post_commit_tasks))
+				}
+			})
+			.await;
+
+			match exec_res {
+				Ok((result, post_commit_tasks)) => {
+					// `anchor` (the tx's pg-client) has already been dropped above, so post-commit tasks won't hold 2 pool connections at once.
+					if !post_commit_tasks.is_empty() {
+						let db_pool = &graphlink_rust::get_app_state_from_gql_ctx($gql_ctx).db_pool;
+						graphlink_rust::run_post_commit_tasks(post_commit_tasks, db_pool).await;
+					}
+					return Ok(result);
+				},
+				Err(err) if attempt < max_retries && graphlink_rust::is_pg_retryable_concurrency_error(&err) => {
+					attempt += 1;
+					let delay = graphlink_rust::retry_backoff_duration(attempt);
+					tracing::warn!("Retrying command after Postgres concurrency conflict. @attempt:{}/{} @delayMs:{} @err:{}", attempt, max_retries, delay.as_millis(), err);
+					rust_shared::tokio::time::sleep(delay).await;
+				},
+				Err(err) => return Err(err.into()),
+			}
 		}
-		return Ok(result);
 	};
 }
 pub(crate) use command_boilerplate;

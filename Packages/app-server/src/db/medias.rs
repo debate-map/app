@@ -50,7 +50,7 @@ pub struct MediaInput {
 	pub description: String,
 }
 
-#[derive(InputObject, Serialize, Deserialize)]
+#[derive(InputObject, Serialize, Deserialize, Clone)]
 pub struct MediaUpdates {
 	pub accessPolicy: CanOmit<String>,
 	pub name: CanOmit<String>,

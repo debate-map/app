@@ -30,7 +30,7 @@ wrap_slow_macros! {
 	}
 }
 
-#[derive(InputObject, Serialize, Deserialize)]
+#[derive(InputObject, Serialize, Deserialize, Clone)]
 pub struct SetUserFollowDataInput {
 	pub targetUser: String,
 	pub userFollow: Option<UserFollow>,
