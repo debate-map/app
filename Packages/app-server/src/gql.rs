@@ -59,6 +59,7 @@ use crate::db::feedback_user_infos::{QueryShard_UserInfo, SubscriptionShard_User
 use crate::db::general::backups::QueryShard_General_Backups;
 use crate::db::general::search::QueryShard_General_Search;
 use crate::db::general::sign_in::SubscriptionShard_SignIn;
+use crate::db::general::sign_in_::jwt_utils::resolve_and_verify_jwt_string;
 use crate::db::general::subtree::{MutationShard_General_Subtree, QueryShard_General_Subtree, SubscriptionShared_General_Subtree};
 use crate::db::general::subtree_old::QueryShard_General_Subtree_Old;
 use crate::db::general::trusted_operators::QueryShard_General_TrustedOperators;
@@ -133,7 +134,7 @@ use std::{convert::TryFrom, net::SocketAddr};
 use tower::make::Shared;
 use tower::{BoxError, Service, ServiceExt, service_fn};
 use tower_http::cors::CorsLayer;
-use tracing::{error, info};
+use tracing::{error, info, warn};
 
 wrap_slow_macros! {
 
@@ -239,6 +240,7 @@ async fn graphql_playground() -> impl IntoResponse {
 async fn graphql_websocket_handler(/*Extension(state): Extension<AppStateArc>,*/ Extension(schema): Extension<RootSchema>, /*req: Request<Body>,*/ ws: WebSocketUpgrade, protocol: GraphQLProtocol) -> impl IntoResponse {
 	let mut data = async_graphql::Data::default();
 	let request_storage = GQLRequestStorage::new();
+	let jwt_storage = request_storage.jwt.clone();
 	data.insert(request_storage);
 	/*if let Some(token) = get_token_from_headers(headers) {
 		data.insert(token);
@@ -267,7 +269,15 @@ async fn graphql_websocket_handler(/*Extension(state): Extension<AppStateArc>,*/
 	ws.protocols(ALL_WEBSOCKET_PROTOCOLS).on_upgrade(move |stream| {
 		GraphQLWebSocket::new(stream, schema_clone, protocol)
 			.with_data(data)
-			//.on_connection_init(on_connection_init)
+			.on_connection_init(move |payload| async move {
+				if let Some(jwt) = payload.get("jwt").and_then(|v| v.as_str()).filter(|s| !s.is_empty() && s.len() <= 8192) {
+					match resolve_and_verify_jwt_string(jwt).await {
+						Ok(jwt_data) => *jwt_storage.write().await = Some(jwt_data),
+						Err(err) => warn!("Failed to verify JWT in websocket connection_init; continuing unauthenticated. @error:{:?}", err),
+					}
+				}
+				Ok(async_graphql::Data::default())
+			})
 			.serve()
 	})
 }
