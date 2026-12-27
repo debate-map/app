@@ -2,7 +2,7 @@ import {setContext} from "@apollo/client/link/context";
 import {GetServerURL, GetServerURL_Options} from "dm_common";
 import {Client, createClient} from "graphql-ws";
 import {store} from "Store";
-import {GetUserInfoJWTString, SendUserJWTToMGL} from "Utils/AutoRuns/UserInfoCheck.js";
+import {CheckIfUserInfoTokenExpired, GetUserInfoJWTString, SendUserJWTToMGL} from "Utils/AutoRuns/UserInfoCheck.js";
 import {RunInAction} from "web-vcore";
 import {ApolloClient} from "@apollo/client/core";
 import {gql} from "@apollo/client/core";
@@ -62,50 +62,149 @@ export function InitApollo() {
 		},
 	});
 
+	let state: "disconnected" | "connecting" | "connected" = "disconnected";
+	let activeSocket: WebSocket | null = null;
+	let timer: number | null = null;
+	let timerStartedAt = 0;
+	let wakeRetry: (()=>void) | null = null;
+	let skipNextRetryWait = false;
+	let lastInitJWT: string | null = null;
+
+	const clearTimer = ()=>{
+		if (timer != null) { window.clearTimeout(timer); timer = null; }
+		timerStartedAt = 0;
+	};
+	const terminateSocket = (fastRetry = false)=>{
+		if (state == "disconnected") return;
+		if (fastRetry) skipNextRetryWait = true;
+		// detach onmessage before graphql-ws terminate() so late frames on the closing socket cannot affect the next attempt
+		if (activeSocket) activeSocket.onmessage = null;
+		wsClient.terminate();
+	};
+	const armTimer = (ms: number, reason: string)=>{
+		clearTimer();
+		timerStartedAt = Date.now();
+		timer = window.setTimeout(()=>{
+			timer = null;
+			console.warn(`WebSocket ${reason} timed out; terminating stale socket.`);
+			terminateSocket();
+		}, ms);
+	};
+	const markDisconnected = (event?: {code?: number, reason?: string})=>{
+		clearTimer();
+		state = "disconnected";
+		activeSocket = null;
+		// count DC as part of reconnect process if there's been at least one prior DC, and state was known as disconnected just prior (the WS "disconnects" each time a reconnect attempt is made)
+		const asPartOfRC = store.wvc.webSocketLastDCTime != null && !store.wvc.webSocketConnected;
+		console.log(`WebSocket disconnected${asPartOfRC ? " (seemingly as part of reconnect)" : ""}.`, event ? `@code: ${event.code} @reason: ${event.reason}` : "(error)");
+		RunInAction("wsClient.onDisconnected", ()=>{
+			store.wvc.webSocketConnected = false;
+			store.wvc.webSocketLastDCTime = Date.now();
+		});
+	};
+
 	wsClient = createClient({
 		url: GRAPHQL_URL.replace(/^http/, "ws"),
-		/*reconnect:
-			(startURL.GetQueryVar("ws_rc") == "0" ? false : null) ?? // for testing
-			true,*/
+		lazy: false,
+		connectionParams: ()=>{
+			CheckIfUserInfoTokenExpired();
+			lastInitJWT = GetUserInfoJWTString();
+			return lastInitJWT ? {jwt: lastInitJWT} : {};
+		},
 		retryAttempts: Number.MAX_SAFE_INTEGER,
+		// graphql-ws rejects browser WebSocket.onerror DOM Events as fatal by default (stopping all retries after sleep);
+		// retry close events and DOM Events while keeping JS Error exceptions (InternalClientError/BadResponse) fatal
+		shouldRetry: err=>!(err instanceof Error),
+		retryWait: async retries=>{
+			if (skipNextRetryWait) { skipNextRetryWait = false; return; }
+			const delay = retries == 0
+				? 200 + Math.random() * 300
+				: Math.min(1000 * (2 ** Math.min(retries - 1, 4)), 10_000) + Math.random() * 500;
+			await new Promise<void>(resolve=>{
+				const finish = ()=>{
+					wakeRetry = null;
+					window.clearTimeout(t);
+					resolve();
+				};
+				const t = window.setTimeout(finish, delay);
+				wakeRetry = finish;
+			});
+		},
+		connectionAckWaitTimeout: 10_000,
+		keepAlive: 20_000,
 		on: {
-			// could also detect general web dc/rc (https://developer.mozilla.org/en-US/docs/Web/API/Navigator/Online_and_offline_events), but doesn't seem necessary
-			connected: ()=>{
+			connecting: ()=>{
+				state = "connecting";
+				console.log("WebSocket connecting.");
+				armTimer(15_000, "connect");
+			},
+			opened: socket=>{
+				activeSocket = socket instanceof WebSocket ? socket : null;
+				console.log("WebSocket opened.");
+			},
+			connected: socket=>{
+				if (socket !== activeSocket || (socket instanceof WebSocket && socket.readyState !== WebSocket.OPEN)) return;
+				clearTimer();
+				state = "connected";
 				wsClient_connectCount++;
 				console.log(`WebSocket connected. (count: ${wsClient_connectCount})`);
 				RunInAction("wsClient.onConnected", ()=>store.wvc.webSocketConnected = true);
 
-				// right at start, we need to associate our user-id with our websocket-connection (so server can grant access to user-specific data)
-				AttachUserJWTToWebSocketConnection();
+				// connection_init already authenticated the socket before connection_ack; only call signInAttach if auth changed mid-handshake
+				if (GetUserInfoJWTString() !== lastInitJWT) AttachUserJWTToWebSocketConnection();
 			},
-			/*()=>{
-				wsClient_connectCount++;
-				console.log(`WebSocket reconnected. (count: ${wsClient_connectCount})`);
-				RunInAction("wsClient.onReconnected", ()=>store.wvc.webSocketConnected = true);
-
-				// whenever our web-socket reconnects, we have to authenticate the new websocket connection
-				AttachUserJWTToWebSocketConnection();
-			},*/
-			connecting: ()=>{
-				console.log("WebSocket connecting.");
-				//RunInAction("wsClient.onReconnecting", ()=>store.wvc.webSocketConnected = false);
+			ping: received=>{
+				if (!received && state == "connected") armTimer(8_000, "keepalive pong");
 			},
-			opened: ()=>{
-				console.log("WebSocket opened.");
+			pong: received=>{
+				if (received && state == "connected") clearTimer();
 			},
-			closed: (event: unknown)=>{
-				// count DC as part of reconnect process if there's been at least one prior DC, and state was known as disconnected just prior (the WS "disconnects" each time a reconnect attempt is made)
-				const asPartOfRC = store.wvc.webSocketLastDCTime != null && !store.wvc.webSocketConnected;
-				const eventAny = event as {code?: number, reason?: string};
-				console.log(`WebSocket disconnected${asPartOfRC ? " (seemingly as part of reconnect)" : ""}. @code:`, eventAny?.code, "@reason:", eventAny?.reason);
-				RunInAction("wsClient.onDisconnected", ()=>{
-					store.wvc.webSocketConnected = false;
-					store.wvc.webSocketLastDCTime = Date.now();
-				});
+			closed: event=>markDisconnected(event as {code?: number, reason?: string}),
+			error: (error: any)=>{
+				console.error("WebSocket error:", error?.message ?? error);
+				const target = error?.target;
+				// detach handlers on the failed socket so its trailing onclose cannot fire into graphql-ws's shared emitter after retry starts
+				if (target instanceof WebSocket) {
+					target.onclose = target.onerror = target.onmessage = target.onopen = null;
+					if (target.readyState <= WebSocket.OPEN) { try { target.close(); } catch {} }
+					if (state != "disconnected") markDisconnected();
+				}
 			},
-			error: (error: any)=>console.error("WebSocket error:", error?.message ?? error),
 		},
 	});
+
+	// wake stalled retries or probe half-open sockets after OS sleep / network loss
+	const checkConnectionOnWake = (source: "online" | "visibility")=>{
+		CheckIfUserInfoTokenExpired();
+		if (state == "disconnected") {
+			wakeRetry?.();
+			return;
+		}
+		if (state == "connecting") {
+			const elapsed = Date.now() - timerStartedAt;
+			if (activeSocket?.readyState == WebSocket.CLOSING || elapsed >= 15_000 || (source == "online" && elapsed > 1500)) terminateSocket(true);
+			return;
+		}
+		if (!activeSocket || activeSocket.readyState !== WebSocket.OPEN) {
+			terminateSocket(true);
+			return;
+		}
+		if (timer != null) {
+			if (Date.now() - timerStartedAt >= 8_000) terminateSocket(true);
+			return;
+		}
+		try {
+			activeSocket.send(JSON.stringify({type: "ping"}));
+			armTimer(8_000, `${source} pong`);
+		} catch {
+			terminateSocket(true);
+		}
+	};
+	window.addEventListener("online", ()=>checkConnectionOnWake("online"));
+	document.addEventListener("visibilitychange", ()=>{
+		if (document.visibilityState == "visible") checkConnectionOnWake("visibility");
+	});
+
 	wsLink = new GraphQLWsLink(wsClient);
 
 	// using the ability to split links, you can send data to each link depending on what kind of operation is being sent
@@ -173,42 +272,58 @@ export function InitApollo() {
 		} as any,
 	});
 
-	// Websocket doesn't have auth-data attached quite yet (happens in onConnected/onReconnected), but send user-data to MGL immediately anyway.
-	// While this has some confusion potential (eg. "user panel shows my name, but commands say auth-data missing"), it's arguably still better than the alternative (causing user to start a redundant sign-in).
-	// Note also that, once the auth-data is attached, mobx-graphlink will clear its cache and redo its queries; in most cases this happens fast enough to not be annoying, but is worth noting.
+	// Strip any already-expired JWT before initializing MGL user state;
+	// connection_init sends the same JWT so subscriptions are authenticated before connection_ack.
+	CheckIfUserInfoTokenExpired();
 	SendUserJWTToMGL();
 }
 
-// todo: ensure that this request gets sent before any others, on the websocket connection (else those ones will fail)
-export async function AttachUserJWTToWebSocketConnection() {
-	// associate user-info jwt to websocket-connection, by calling the `signInAttach` endpoint
-	const fetchResult_subscription = apolloClient.subscribe<{signInAttach: {success: boolean}}>({
-		query: gql`
-			subscription($input: SignInAttachInput!) {
-				signInAttach(input: $input) {
-					success
-				}
-			}
-		`,
-		variables: {input: {
-			jwt: GetUserInfoJWTString(),
-		}},
-		//errorPolicy: "ignore",
-	});
-	const fetchResult = await new Promise<FetchResult<{signInAttach: {success: boolean}}>>(resolve=>{
-		const subscription = fetchResult_subscription.subscribe(
-			data=>{
-				subscription.unsubscribe(); // unsubscribe as soon as first (and only) result is received
-				resolve(data as any);
-			},
-			// By providing an error-handler function, we prevent apollo from turning the gql-error into a "full-fledged error" -- which would trigger an on-screen error-message.
-			// In this case, we don't want it to trigger an on-screen error-message, because the verification failure is likely benign. For example, it can happen when changing the "?db=[dev/prod]" url-flag.
-		(err: Error)=>{
-			console.error(`Error attaching auth-data jwt to websocket connection; you'll likely need to sign-in again. This is likely benign, eg. when changing the "?db=[dev/prod]" url-flag. @error:`, err);
-			},
-		);
-	});
-	console.log("Tried attaching auth-data jwt to websocket connection. @success:", fetchResult.data?.signInAttach.success);
+let cancelActiveAttachJWT: (()=>void) | null = null;
 
-	SendUserJWTToMGL();
+export async function AttachUserJWTToWebSocketConnection() {
+	cancelActiveAttachJWT?.();
+	let cancelled = false;
+	let sub: {unsubscribe(): void} | undefined;
+	let resolveSub: ((val: FetchResult<{signInAttach: {success: boolean}}> | null)=>void) | undefined;
+	const cancel = ()=>{
+		cancelled = true;
+		if (cancelActiveAttachJWT == cancel) cancelActiveAttachJWT = null;
+		sub?.unsubscribe();
+		resolveSub?.(null);
+	};
+	cancelActiveAttachJWT = cancel;
+
+	if (!store.wvc.webSocketConnected) {
+		cancelActiveAttachJWT = null;
+		await SendUserJWTToMGL(true);
+		return;
+	}
+
+	const jwt = GetUserInfoJWTString();
+	const fetchResult = await new Promise<FetchResult<{signInAttach: {success: boolean}}> | null>(resolve=>{
+		resolveSub = resolve;
+		const finish = (val: FetchResult<{signInAttach: {success: boolean}}> | null)=>{
+			if (cancelActiveAttachJWT == cancel) cancelActiveAttachJWT = null;
+			sub?.unsubscribe();
+			resolve(val);
+		};
+		sub = apolloClient.subscribe<{signInAttach: {success: boolean}}>({
+			query: gql`subscription($input: SignInAttachInput!) { signInAttach(input: $input) { success } }`,
+			variables: {input: {jwt}},
+		}).subscribe({
+			next: data=>finish(data as any),
+			error: err=>finish({error: err} as any),
+			complete: ()=>finish(null),
+		});
+		if (cancelActiveAttachJWT != cancel) sub.unsubscribe();
+	});
+	if (cancelled) return;
+
+	const err = (fetchResult as {error?: unknown} | null)?.error;
+	if (err) {
+		console.error(`Error attaching auth-data jwt to websocket connection; you'll likely need to sign-in again. This is likely benign, eg. when changing the "?db=[dev/prod]" url-flag. @error:`, err);
+	} else if (fetchResult != null) {
+		console.log("Tried attaching auth-data jwt to websocket connection. @success:", fetchResult.data?.signInAttach?.success);
+	}
+	await SendUserJWTToMGL(true);
 }

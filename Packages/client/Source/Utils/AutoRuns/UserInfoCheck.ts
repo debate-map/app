@@ -19,15 +19,21 @@ type CustomJWTFields = {
 	"email": string,
 };
 
-function ParseJWT(token: string) {
-	// from: https://stackoverflow.com/a/38552302
-	var base64Url = token.split(".")[1];
-	var base64 = base64Url.replace(/-/g, "+").replace(/_/g, "/");
-	var jsonPayload = decodeURIComponent(window.atob(base64).split("").map(c=>{
-		return `%${(`00${c.charCodeAt(0).toString(16)}`).slice(-2)}`;
-	}).join(""));
-
-	return JSON.parse(jsonPayload) as StandardJWTFields & CustomJWTFields;
+function ParseJWT(token: string): (StandardJWTFields & CustomJWTFields) | null {
+	try {
+		// from: https://stackoverflow.com/a/38552302
+		const base64Url = token.split(".")[1];
+		if (!base64Url) return null;
+		const base64 = base64Url.replace(/-/g, "+").replace(/_/g, "/");
+		const jsonPayload = decodeURIComponent(window.atob(base64).split("").map(c=>{
+			return `%${(`00${c.charCodeAt(0).toString(16)}`).slice(-2)}`;
+		}).join(""));
+		const parsed = JSON.parse(jsonPayload);
+		if (typeof parsed?.id != "string" || typeof parsed?.exp != "number" || !Number.isFinite(parsed.exp)) return null;
+		return parsed as StandardJWTFields & CustomJWTFields;
+	} catch {
+		return null;
+	}
 }
 
 export function GetUserInfoJWTString() {
@@ -37,7 +43,12 @@ export function GetUserInfoFromStoredJWT() {
 	// get the authentication token from local storage if it exists
 	const token = GetUserInfoJWTString();
 	if (token == null) return null;
-	return ParseJWT(token);
+	const parsed = ParseJWT(token);
+	if (parsed == null) {
+		console.warn("Removing malformed stored user JWT.");
+		localStorage.removeItem("debate-map-user-jwt");
+	}
+	return parsed;
 }
 
 export function OnUserJWTChanged() {
@@ -46,15 +57,11 @@ export function OnUserJWTChanged() {
 }
 
 // /** Call this once at startup (currently done at start of InitApollo()), and whenever the stored user-jwt changes. */
-/** Call this whenever the jwt-data attached to the websocket connection is has changed. (so that requests are re-made, with the new auth-data) */
-export async function SendUserJWTToMGL() {
+/** Call this whenever the jwt-data attached to the websocket connection has changed. (so that requests are re-made, with the new auth-data) */
+export async function SendUserJWTToMGL(forceClearCaches = false) {
 	const userInfoFromToken = GetUserInfoFromStoredJWT();
-	// maybe todo: if prior user-info matches the user-info we're about to set, then don't clear the cache (we may merely be calling this as part of websocket reconnect, thus it may not be necessary)
-	if (userInfoFromToken != null) {
-		await graph.SetUserInfo({id: userInfoFromToken.id}, !store.main.blockCacheClearing);
-	} else {
-		await graph.SetUserInfo(null, !store.main.blockCacheClearing);
-	}
+	const shouldClearCaches = !store.main.blockCacheClearing && (forceClearCaches || (graph.userInfo?.id ?? null) != (userInfoFromToken?.id ?? null));
+	await graph.SetUserInfo(userInfoFromToken != null ? {id: userInfoFromToken.id} : null, shouldClearCaches);
 }
 
 // Once per minute, try to validate the token; if it's expired (or close to expiring), then delete the token and call RefreshUserInfoFromStoredJWT().
@@ -65,7 +72,7 @@ export const userInfoCheckTimer = new Timer(60000, ()=>{
 
 const XMinsAsMS = (x: number)=>x * 60 * 1000;
 let timeOfLastSignInWarning = -1;
-function CheckIfUserInfoTokenExpired() {
+export function CheckIfUserInfoTokenExpired() {
 	const userInfoFromToken = GetUserInfoFromStoredJWT();
 	if (userInfoFromToken == null) return;
 
