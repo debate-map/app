@@ -2,7 +2,7 @@ import chroma from "chroma-js";
 import {CopyText} from "js-vextensions";
 import {observer_mgl} from "mobx-graphlink";
 import moment from "moment";
-import React, {useState} from "react";
+import React, {useEffect, useState} from "react";
 import {Button, Column, Div, Row} from "react-vcomponents";
 import {BaseComponent, Style, cssHelper} from "react-vextensions";
 import {ScrollView} from "react-vscrollview";
@@ -25,6 +25,36 @@ export const NotificationsUI = observer_mgl((props: {placement: "topLeft" | "top
 	const {placement, navBarHeight, style} = props;
 	const messages = wvc_store.notificationMessages;
 
+	const wsDisconnected = !wvc_store.webSocketConnected && wvc_store.webSocketLastDCTime != null;
+	const [showWSBanner, setShowWSBanner] = useState(false);
+	useEffect(()=>{
+		if (!wsDisconnected) {
+			setShowWSBanner(false);
+			return;
+		}
+		// wait briefly while visible (and >=10s after load) so sleep/background reconnects don't flash the banner
+		let timer: number | null = null;
+		let shown = false;
+		const arm = ()=>{
+			if (timer != null) { window.clearTimeout(timer); timer = null; }
+			if (shown || document.visibilityState == "hidden") return;
+			const delay = Math.max(3000, 10000 - Math.max(0, GetTimeSinceLoad()));
+			const armedAt = Date.now();
+			timer = window.setTimeout(()=>{
+				if (Date.now() - armedAt > delay + 2000) { arm(); return; }
+				shown = true;
+				setShowWSBanner(true);
+			}, delay);
+		};
+		const onVis = ()=>{ if (document.visibilityState == "visible") arm(); };
+		arm();
+		document.addEventListener("visibilitychange", onVis);
+		return ()=>{
+			if (timer != null) window.clearTimeout(timer);
+			document.removeEventListener("visibilitychange", onVis);
+		};
+	}, [wsDisconnected]);
+
 	//const {css, key} = cssHelper(this);
 	const css = css2;
 	return (
@@ -42,7 +72,7 @@ export const NotificationsUI = observer_mgl((props: {placement: "topLeft" | "top
 				<Column className="NotificationsUI" ct style={css(
 					{maxWidth: "calc(100% - 20px)", alignItems: placement == "topLeft" ? "flex-start" : "flex-end", filter: "drop-shadow(0px 0px 10px rgba(0,0,0,1))"},
 				)}>
-					{!wvc_store.webSocketConnected && wvc_store.webSocketLastDCTime != null && GetTimeSinceLoad() > 10000 &&
+					{wsDisconnected && showWSBanner &&
 					<MessageUI pinned={true}>
 						<Row>Websocket connection to server lost.</Row>
 						<Row>Attempting reconnection... (last attempt: {moment(wvc_store.webSocketLastDCTime).format("HH:mm:ss")})</Row>
