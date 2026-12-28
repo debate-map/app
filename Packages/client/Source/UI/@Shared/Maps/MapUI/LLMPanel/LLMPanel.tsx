@@ -30,7 +30,7 @@ export function OpenLLMPanelForNode(mapID: string, targetPath: string) {
 	RunInAction("OpenLLMPanelForNode", ()=>{
 		GetMapState.NN(mapID).llmPanelOpen = true;
 		store.main.llm.pinnedTargetPath = targetPath;
-		store.main.llm.followSelectedNode = false;
+		if (store.main.llm.followSelectedNode) ACTNodeSelect(mapID, targetPath);
 	});
 }
 
@@ -85,7 +85,7 @@ export const LLMPanel = observer_mgl(({map}: {map: DMap})=>{
 	const [showComposer, setShowComposer] = useState(false);
 	const [showDismissed, setShowDismissed] = useState(false);
 
-	const abortRef = useRef<AbortController | null>(null);
+	const abortControllersRef = useRef<Map<string, AbortController>>(new Map());
 	const lastTargetPathRef = useRef("");
 	const recommendedModelIDsRef = useRef<Set<string>>(new Set());
 	if (llmState.serverStatus?.recommendedModels) {
@@ -109,7 +109,9 @@ export const LLMPanel = observer_mgl(({map}: {map: DMap})=>{
 		}
 	}, [effectiveTargetPath, presets]);
 
-	useEffect(()=>()=>abortRef.current?.abort(), []);
+	useEffect(()=>()=>{
+		for (const controller of abortControllersRef.current.values()) controller.abort();
+	}, []);
 
 	const activeServerModel = llmState.serverModel.trim() || llmState.serverStatus?.defaultModel || "";
 	const activeModel = llmState.providerMode == LLMProviderMode.server ? activeServerModel : llmState.directModel;
@@ -132,12 +134,21 @@ export const LLMPanel = observer_mgl(({map}: {map: DMap})=>{
 		};
 	}, [llmState.providerMode, userID, llmState.serverModel]);
 
+	const currentSessionKey = effectiveTargetPath ? `${map.id}::${effectiveTargetPath}` : "";
+	const cancelCurrentGeneration = ()=>{
+		const controller = currentSessionKey ? abortControllersRef.current.get(currentSessionKey) : undefined;
+		if (controller) controller.abort();
+		else if (session?.isGenerating) RunInAction_Set(()=>session.isGenerating = false);
+	};
+
 	const runGeneration = async(isFollowUp: boolean)=>{
-		if (!treeContext || !effectiveTargetPath) return;
+		const targetPath = effectiveTargetPath;
+		if (!treeContext || !targetPath) return;
 		const userPrompt = (isFollowUp ? followUpText : promptText).trim();
 		if (!userPrompt) return;
 
-		const currentSession = llmState.EnsureSession(map.id, effectiveTargetPath);
+		const sessionKey = `${map.id}::${targetPath}`;
+		const currentSession = llmState.EnsureSession(map.id, targetPath);
 		if (treeContext.validChildOptions.length == 0) {
 			RunInAction_Set(()=>currentSession.error = "No valid child node types can be added under this node.");
 			return;
@@ -150,9 +161,10 @@ export const LLMPanel = observer_mgl(({map}: {map: DMap})=>{
 			? new ServerLLMProvider()
 			: new DirectOpenAICompatibleProvider({baseURL: llmState.directBaseURL, apiKey: latestKey});
 
-		abortRef.current?.abort();
+		abortControllersRef.current.get(sessionKey)?.abort();
 		const controller = new AbortController();
-		abortRef.current = controller;
+		abortControllersRef.current.set(sessionKey, controller);
+		const isCurrent = ()=>abortControllersRef.current.get(sessionKey) == controller;
 
 		RunInAction("LLMPanel.generateStart", ()=>{
 			currentSession.isGenerating = true;
@@ -161,9 +173,9 @@ export const LLMPanel = observer_mgl(({map}: {map: DMap})=>{
 
 		try {
 			// Ensure full tree context (all children/premises) is loaded before sending to the LLM.
-			const fullContext = (await GetAsync(()=>BuildLLMTreeContext(map, effectiveTargetPath, Me(), true))) ?? treeContext;
-			if (abortRef.current != controller || controller.signal.aborted) {
-				if (abortRef.current == controller) RunInAction_Set(()=>currentSession.isGenerating = false);
+			const fullContext = (await GetAsync(()=>BuildLLMTreeContext(map, targetPath, Me(), true))) ?? treeContext;
+			if (!isCurrent() || controller.signal.aborted) {
+				if (isCurrent()) RunInAction_Set(()=>currentSession.isGenerating = false);
 				return;
 			}
 			const systemMsg: LLMChatMessage = {role: "system", content: BuildSystemPrompt(fullContext)};
@@ -173,7 +185,7 @@ export const LLMPanel = observer_mgl(({map}: {map: DMap})=>{
 			const nextMessages: LLMChatMessage[] = [...priorHistory, {role: "user", content: userPrompt}];
 
 			const response = await provider.generate({messages: nextMessages, model: activeModel, signal: controller.signal});
-			if (abortRef.current != controller) return;
+			if (!isCurrent()) return;
 
 			const parsed = ParseLLMResponse(response.content, fullContext.validChildOptions);
 			const newSet: LLMGenerationSet = {
@@ -212,10 +224,12 @@ export const LLMPanel = observer_mgl(({map}: {map: DMap})=>{
 					};
 				}
 			});
-			setShowComposer(false);
-			if (isFollowUp) setFollowUpText("");
+			if (lastTargetPathRef.current == targetPath) {
+				setShowComposer(false);
+				if (isFollowUp) setFollowUpText("");
+			}
 		} catch (ex: any) {
-			if (abortRef.current != controller) return;
+			if (!isCurrent()) return;
 			const errMsg = ex?.message ?? String(ex);
 			RunInAction("LLMPanel.generateError", ()=>{
 				currentSession.isGenerating = false;
@@ -225,7 +239,7 @@ export const LLMPanel = observer_mgl(({map}: {map: DMap})=>{
 				RunInAction_Set(()=>llmState.showSettings = true);
 			}
 		} finally {
-			if (abortRef.current == controller) abortRef.current = null;
+			if (isCurrent()) abortControllersRef.current.delete(sessionKey);
 		}
 	};
 
@@ -413,7 +427,7 @@ export const LLMPanel = observer_mgl(({map}: {map: DMap})=>{
 							/>
 						) : (
 							<>
-								<Button p="3px 10px" text="Cancel" style={{fontSize: 12.5, fontWeight: "bold"}} onClick={()=>abortRef.current?.abort()}/>
+								<Button p="3px 10px" text="Cancel" style={{fontSize: 12.5, fontWeight: "bold"}} onClick={cancelCurrentGeneration}/>
 								<Text style={{fontSize: 12, opacity: 0.85}}>Generating...</Text>
 							</>
 						)}
@@ -473,7 +487,7 @@ export const LLMPanel = observer_mgl(({map}: {map: DMap})=>{
 								}}
 								onTargetAddedNode={addedPath=>{
 									OpenLLMPanelForNode(map.id, addedPath);
-									ACTNodeSelect(map.id, addedPath);
+									if (!llmState.followSelectedNode) ACTNodeSelect(map.id, addedPath);
 									ScrollToMapNode(addedPath);
 								}}
 							/>
@@ -510,7 +524,7 @@ export const LLMPanel = observer_mgl(({map}: {map: DMap})=>{
 								onClick={()=>runGeneration(true)}
 							/>
 						) : (
-							<Button p="4px 9px" text="Cancel" style={{fontSize: 12, fontWeight: "bold"}} onClick={()=>abortRef.current?.abort()}/>
+							<Button p="4px 9px" text="Cancel" style={{fontSize: 12, fontWeight: "bold"}} onClick={cancelCurrentGeneration}/>
 						)}
 					</Row>
 				</Column>

@@ -34,6 +34,12 @@ export async function InsertSingleLLMSuggestion(
 	const helper = new AddChildHelper({parentPath, config, title: cleanTitle, userID, mapID});
 	await GetAsync(()=>helper.Prepare());
 
+	// AddChildHelper puts category child claims only in text_question, leaving text_base empty for base-form views
+	if (config.childType == NodeType.claim && !helper.node_revision.phrasing.text_base?.trim()) {
+		helper.node_revision.phrasing.text_base = cleanTitle;
+		if (!cleanTitle.endsWith("?")) helper.node_revision.phrasing.text_question = undefined;
+	}
+
 	if (suggestion.includeNote && suggestion.note.trim()) {
 		const targetRev = config.childType == NodeType.argument ? helper.subNode_revision : helper.node_revision;
 		if (targetRev) targetRev.phrasing.note = suggestion.note.trim();
