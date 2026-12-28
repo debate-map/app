@@ -12,6 +12,7 @@ use rust_shared::rust_macros::wrap_slow_macros;
 use rust_shared::serde::{Deserialize, Serialize};
 use rust_shared::serde_json::{self, json};
 use rust_shared::tokio::sync::RwLock;
+use rust_shared::tokio_postgres::IsolationLevel;
 use rust_shared::utils::type_aliases::JSONValue;
 use tracing::{info, warn};
 
@@ -19,6 +20,7 @@ use crate::db::_general::ensure_gql;
 use crate::db::commands::_shared::jsonb_utils::jsonb_set;
 use crate::db::general::sign_in_::jwt_utils::{get_user_jwt_data_from_gql_ctx, try_get_user_jwt_data_from_gql_ctx};
 use crate::db::user_hiddens::{UserHidden_LLMUsage, get_user_hidden};
+use crate::store::storage::get_app_state_from_gql_ctx;
 
 const DEFAULT_SERVER_MODEL: &str = "deepseek/deepseek-v4-flash";
 const DEFAULT_OPENROUTER_BASE_URL: &str = "https://openrouter.ai/api/v1";
@@ -224,9 +226,10 @@ fn read_credits_used_for_week(blob: &JSONValue, week_start_ms: i64) -> i32 {
 }
 
 async fn reserve_weekly_credits(gql_ctx: &async_graphql::Context<'_>, user_id: &str, week_start_ms: i64, resets_at_ms: i64, limit: i32, cost: i32) -> Result<i32, Error> {
-	let mut anchor = DataAnchorFor1::empty(); // holds pg-client
-	let ctx = AccessorContext::new_write(&mut anchor, gql_ctx, true).await?;
-	let row = ctx.tx.query_opt(r#"SELECT data FROM "user_hiddens" WHERE id = $1 FOR UPDATE"#, &[&user_id]).await?.ok_or_else(|| anyhow!("User profile record not found."))?;
+	// read committed lets concurrent calls wait on the row lock instead of failing with 40001
+	let mut client = get_app_state_from_gql_ctx(gql_ctx).db_pool.get().await?;
+	let tx = client.build_transaction().isolation_level(IsolationLevel::ReadCommitted).start().await?;
+	let row = tx.query_opt(r#"SELECT data FROM "user_hiddens" WHERE id = $1 FOR UPDATE"#, &[&user_id]).await?.ok_or_else(|| anyhow!("User profile record not found."))?;
 	let data: JSONValue = row.get("data");
 	let used = read_credits_used_for_week(&data, week_start_ms);
 	let remaining = (limit - used).max(0);
@@ -236,25 +239,25 @@ async fn reserve_weekly_credits(gql_ctx: &async_graphql::Context<'_>, user_id: &
 	}
 	let next_used = used + cost;
 	let usage_json = json!({"weekStartMs": week_start_ms, "creditsUsed": next_used});
-	jsonb_set(&ctx.tx, "user_hiddens", user_id, "extras", vec!["llmUsage".o()], Some(usage_json)).await?;
-	ctx.tx.commit().await?;
+	jsonb_set(&tx, "user_hiddens", user_id, "extras", vec!["llmUsage".o()], Some(usage_json)).await?;
+	tx.commit().await?;
 	Ok(next_used)
 }
 
 async fn refund_weekly_credits(gql_ctx: &async_graphql::Context<'_>, user_id: &str, week_start_ms: i64, cost: i32) {
 	let res: Result<(), Error> = async {
-		let mut anchor = DataAnchorFor1::empty();
-		let ctx = AccessorContext::new_write(&mut anchor, gql_ctx, true).await?;
-		if let Some(row) = ctx.tx.query_opt(r#"SELECT data FROM "user_hiddens" WHERE id = $1 FOR UPDATE"#, &[&user_id]).await? {
+		let mut client = get_app_state_from_gql_ctx(gql_ctx).db_pool.get().await?;
+		let tx = client.build_transaction().isolation_level(IsolationLevel::ReadCommitted).start().await?;
+		if let Some(row) = tx.query_opt(r#"SELECT data FROM "user_hiddens" WHERE id = $1 FOR UPDATE"#, &[&user_id]).await? {
 			let data: JSONValue = row.get("data");
 			let used = read_credits_used_for_week(&data, week_start_ms);
 			let next_used = (used - cost).max(0);
 			if next_used != used {
 				let usage_json = json!({"weekStartMs": week_start_ms, "creditsUsed": next_used});
-				jsonb_set(&ctx.tx, "user_hiddens", user_id, "extras", vec!["llmUsage".o()], Some(usage_json)).await?;
+				jsonb_set(&tx, "user_hiddens", user_id, "extras", vec!["llmUsage".o()], Some(usage_json)).await?;
 			}
 		}
-		ctx.tx.commit().await?;
+		tx.commit().await?;
 		Ok(())
 	}
 	.await;
@@ -435,6 +438,7 @@ pub struct GenerateLLMResult {
 		let jwt = get_user_jwt_data_from_gql_ctx(gql_ctx)
 			.await
 			.map_err(|_| anyhow!("Sign in to use Debate Map's weekly server LLM credits, or switch to Direct (BYOK) in Settings."))?;
+		ensure_gql(!jwt.readOnly.unwrap_or(false), "Read-only sessions cannot use server LLM credits.")?;
 		let api_key = openrouter_api_key()
 			.ok_or_else(|| anyhow!("Server LLM mode is not configured on this server (OPENROUTER_API_KEY is unset). Switch to Direct (BYOK) in Settings."))?;
 
