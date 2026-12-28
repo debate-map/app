@@ -24,7 +24,25 @@ import {LLMSuggestionCard} from "./LLMSuggestionCard.js";
 const DEFAULT_PANEL_WIDTH = 400;
 const MIN_PANEL_WIDTH = 300;
 const MAX_PANEL_WIDTH = 660;
+const MAX_CHAT_MESSAGES = 20;
+const MAX_CHAT_CHARS = 36_000;
 let nextSetCounter = 0;
+
+function BuildTrimmedChatMessages(systemMsg: LLMChatMessage, priorMessages: LLMChatMessage[], userPrompt: string): LLMChatMessage[] {
+	const turns = priorMessages.filter(m=>m.role != "system");
+	const userMsg: LLMChatMessage = {role: "user", content: userPrompt};
+	let start = 0;
+	const totalChars = ()=>{
+		let sum = systemMsg.content.length + userMsg.content.length;
+		for (let i = start; i < turns.length; i++) sum += turns[i].content.length;
+		return sum;
+	};
+	// server rejects >20 messages or >40k bytes; drop oldest turns to stay safely under both
+	while (start < turns.length && (turns.length - start + 2 > MAX_CHAT_MESSAGES || totalChars() > MAX_CHAT_CHARS)) {
+		start += turns[start]?.role == "user" && turns[start + 1]?.role == "assistant" ? 2 : 1;
+	}
+	return [systemMsg, ...turns.slice(start), userMsg];
+}
 
 export function OpenLLMPanelForNode(mapID: string, targetPath: string) {
 	RunInAction("OpenLLMPanelForNode", ()=>{
@@ -34,10 +52,17 @@ export function OpenLLMPanelForNode(mapID: string, targetPath: string) {
 	});
 }
 
-function ScrollToMapNode(path: string) {
+function ScrollToMapNode(path: string, panelWidth = 0) {
 	const mapUI = currentMapUI();
 	const box = mapUI?.findNodeBox(path, true);
-	if (mapUI && box) mapUI.scrollToMakeRectVisible(GetViewportRect(box), 100, true);
+	const mapUIEl = box?.closest(".MapUI");
+	if (!mapUI || !box || !mapUIEl) return;
+	// scrollToMakeRectVisible expects coordinates relative to the .MapUI canvas, not the browser viewport
+	const rectInMap = GetViewportRect(box).NewPosition(p=>p.Minus(GetViewportRect(mapUIEl).Position));
+	const viewportWidth = mapUI.elem?.clientWidth ?? window.innerWidth;
+	const maxExtraRight = Math.max(0, viewportWidth - rectInMap.width - 200);
+	const targetRect = panelWidth > 0 ? rectInMap.NewWidth(w=>w + Math.min(panelWidth, maxExtraRight)) : rectInMap;
+	mapUI.scrollToMakeRectVisible(targetRect, 100, true);
 }
 
 export const LLMPanel = observer_mgl(({map}: {map: DMap})=>{
@@ -59,10 +84,13 @@ export const LLMPanel = observer_mgl(({map}: {map: DMap})=>{
 		? (selectedNodePath || rememberedSelectedPath || pinnedForMap || defaultRootPath)
 		: (pinnedForMap || selectedNodePath || rememberedSelectedPath || defaultRootPath);
 
-	const lastTreeContextRef = useRef<ReturnType<typeof BuildLLMTreeContext>>(null);
-	const liveTreeContext = CatchBail(null, ()=>BuildLLMTreeContext(map, effectiveTargetPath, user, false, lastTreeContextRef.current));
-	if (liveTreeContext != null) lastTreeContextRef.current = liveTreeContext;
-	const treeContext = liveTreeContext ?? lastTreeContextRef.current;
+	const lastTreeContextRef = useRef<{mapID: string, path: string, ctx: NonNullable<ReturnType<typeof BuildLLMTreeContext>>} | null>(null);
+	const prevCtxForTarget = lastTreeContextRef.current?.mapID == map.id && lastTreeContextRef.current?.path == effectiveTargetPath
+		? lastTreeContextRef.current.ctx
+		: null;
+	const liveTreeContext = CatchBail(null, ()=>BuildLLMTreeContext(map, effectiveTargetPath, user, false, prevCtxForTarget));
+	if (liveTreeContext != null) lastTreeContextRef.current = {mapID: map.id, path: effectiveTargetPath, ctx: liveTreeContext};
+	const treeContext = liveTreeContext ?? prevCtxForTarget;
 	const targetNodeID = treeContext?.targetNode.id;
 	const targetNodeType = treeContext?.targetNode.type;
 	const existingChildrenTotalCount = treeContext?.existingChildrenTotalCount;
@@ -84,7 +112,11 @@ export const LLMPanel = observer_mgl(({map}: {map: DMap})=>{
 	const [followUpText, setFollowUpText] = useState("");
 	const [showComposer, setShowComposer] = useState(false);
 	const [showDismissed, setShowDismissed] = useState(false);
+	const [serverStatusError, setServerStatusError] = useState<string | null>(null);
 
+	const mountedRef = useRef(true);
+	const serverStatusReqIDRef = useRef(0);
+	const resizeCleanupRef = useRef<(() => void) | null>(null);
 	const abortControllersRef = useRef<Map<string, AbortController>>(new Map());
 	const lastTargetPathRef = useRef("");
 	const recommendedModelIDsRef = useRef<Set<string>>(new Set());
@@ -109,28 +141,41 @@ export const LLMPanel = observer_mgl(({map}: {map: DMap})=>{
 		}
 	}, [effectiveTargetPath, presets]);
 
-	useEffect(()=>()=>{
-		for (const controller of abortControllersRef.current.values()) controller.abort();
+	useEffect(()=>{
+		mountedRef.current = true;
+		return ()=>{
+			mountedRef.current = false;
+			resizeCleanupRef.current?.();
+			for (const controller of abortControllersRef.current.values()) controller.abort();
+		};
 	}, []);
 
 	const activeServerModel = llmState.serverModel.trim() || llmState.serverStatus?.defaultModel || "";
 	const activeModel = llmState.providerMode == LLMProviderMode.server ? activeServerModel : llmState.directModel;
 
+	const refreshServerStatus = (requestedModel?: string)=>{
+		const reqID = ++serverStatusReqIDRef.current;
+		setServerStatusError(null);
+		FetchLLMServerStatus(requestedModel)
+			.then(status=>{
+				if (!mountedRef.current || serverStatusReqIDRef.current != reqID) return;
+				setServerStatusError(null);
+				RunInAction_Set(()=>llmState.serverStatus = status);
+			})
+			.catch((ex: any)=>{
+				if (!mountedRef.current || serverStatusReqIDRef.current != reqID) return;
+				setServerStatusError(ex?.message ?? String(ex));
+			});
+	};
+
 	useEffect(()=>{
 		if (llmState.providerMode != LLMProviderMode.server) return;
-		let cancelled = false;
 		const requested = llmState.serverModel.trim();
 		const isKnown = !requested || recommendedModelIDsRef.current.has(requested);
-		const timer = setTimeout(()=>{
-			FetchLLMServerStatus(requested || undefined)
-				.then(status=>{
-					if (!cancelled) RunInAction_Set(()=>llmState.serverStatus = status);
-				})
-				.catch(()=>{});
-		}, isKnown ? 0 : 350);
+		const timer = setTimeout(()=>refreshServerStatus(requested || undefined), isKnown ? 0 : 350);
 		return ()=>{
-			cancelled = true;
 			clearTimeout(timer);
+			serverStatusReqIDRef.current++;
 		};
 	}, [llmState.providerMode, userID, llmState.serverModel]);
 
@@ -179,10 +224,7 @@ export const LLMPanel = observer_mgl(({map}: {map: DMap})=>{
 				return;
 			}
 			const systemMsg: LLMChatMessage = {role: "system", content: BuildSystemPrompt(fullContext)};
-			const priorHistory = isFollowUp && currentSession.messages.length > 0
-				? [systemMsg, ...currentSession.messages.filter(m=>m.role != "system")]
-				: [systemMsg];
-			const nextMessages: LLMChatMessage[] = [...priorHistory, {role: "user", content: userPrompt}];
+			const nextMessages = BuildTrimmedChatMessages(systemMsg, isFollowUp ? currentSession.messages : [], userPrompt);
 
 			const response = await provider.generate({messages: nextMessages, model: activeModel, signal: controller.signal});
 			if (!isCurrent()) return;
@@ -238,6 +280,10 @@ export const LLMPanel = observer_mgl(({map}: {map: DMap})=>{
 			if (!controller.signal.aborted && /API key is required|Base URL is empty|Model name is empty/i.test(errMsg) && !llmState.showSettings) {
 				RunInAction_Set(()=>llmState.showSettings = true);
 			}
+			// canceling an in-flight server call may already have reserved credits, so resync the displayed balance
+			if (controller.signal.aborted && llmState.providerMode == LLMProviderMode.server) {
+				refreshServerStatus(llmState.serverModel.trim() || undefined);
+			}
 		} finally {
 			if (isCurrent()) abortControllersRef.current.delete(sessionKey);
 		}
@@ -263,16 +309,21 @@ export const LLMPanel = observer_mgl(({map}: {map: DMap})=>{
 	const panelWidth = (llmState.customPanelWidth ?? DEFAULT_PANEL_WIDTH).KeepBetween(MIN_PANEL_WIDTH, MAX_PANEL_WIDTH);
 	const startResize = (e: React.MouseEvent)=>{
 		e.preventDefault();
+		resizeCleanupRef.current?.();
 		const startX = e.clientX, startWidth = panelWidth;
 		const onMove = (ev: MouseEvent)=>RunInAction_Set(()=>{
 			llmState.customPanelWidth = (startWidth + (startX - ev.clientX)).KeepBetween(MIN_PANEL_WIDTH, MAX_PANEL_WIDTH);
 		});
-		const onUp = ()=>{
+		const cleanup = ()=>{
 			window.removeEventListener("mousemove", onMove);
-			window.removeEventListener("mouseup", onUp);
+			window.removeEventListener("mouseup", cleanup);
+			window.removeEventListener("blur", cleanup);
+			if (resizeCleanupRef.current == cleanup) resizeCleanupRef.current = null;
 		};
+		resizeCleanupRef.current = cleanup;
 		window.addEventListener("mousemove", onMove);
-		window.addEventListener("mouseup", onUp);
+		window.addEventListener("mouseup", cleanup);
+		window.addEventListener("blur", cleanup);
 	};
 
 	const needsKeyWarning = llmState.providerMode == LLMProviderMode.direct && !apiKey && !/^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])/i.test(llmState.directBaseURL);
@@ -375,7 +426,15 @@ export const LLMPanel = observer_mgl(({map}: {map: DMap})=>{
 				/>
 			</Row>
 
-			{llmState.showSettings && <LLMPanelSettings apiKey={apiKey} onApiKeyChange={setApiKey} effectiveTargetPath={effectiveTargetPath}/>}
+			{llmState.showSettings && (
+				<LLMPanelSettings
+					apiKey={apiKey}
+					onApiKeyChange={setApiKey}
+					effectiveTargetPath={effectiveTargetPath}
+					serverStatusError={serverStatusError}
+					onRetryServerStatus={()=>refreshServerStatus(llmState.serverModel.trim() || undefined)}
+				/>
+			)}
 
 			{treeContext?.addChildBlockedReason && (
 				<Row center p="3px 6px" style={{background: "rgba(255,235,190,.9)", border: "1px solid rgba(180,120,0,.4)", borderRadius: 4, gap: 6, flexShrink: 0}}>
@@ -446,7 +505,7 @@ export const LLMPanel = observer_mgl(({map}: {map: DMap})=>{
 			{/* Suggestions list + single Refine bar */}
 			{hasSets && (
 				<Column style={{flex: "1 1 auto", minHeight: 0, overflow: "hidden", gap: 5}}>
-					{(session.sets.length > 1 || dismissedCount > 0) && (
+					{(session.sets.length > 1 || dismissedCount > 0 || (quotaLabel != null && !showComposer)) && (
 						<Row center style={{gap: 4, flexWrap: "wrap", flexShrink: 0}}>
 							{session.sets.length > 1 && session.sets.map((s, idx)=>(
 								<Button
@@ -461,6 +520,9 @@ export const LLMPanel = observer_mgl(({map}: {map: DMap})=>{
 							<div style={{flex: 1}}/>
 							{dismissedCount > 0 && (
 								<CheckBox text={`Dismissed (${dismissedCount})`} style={{fontSize: 11}} value={showDismissed} onChange={setShowDismissed}/>
+							)}
+							{quotaLabel && !showComposer && (
+								<Text style={{fontSize: 11.5, opacity: 0.72}}>{quotaLabel}</Text>
 							)}
 						</Row>
 					)}
@@ -483,12 +545,12 @@ export const LLMPanel = observer_mgl(({map}: {map: DMap})=>{
 								onAddSingleNode={()=>handleAddSingleSuggestion(suggestion)}
 								onShowAddedNode={addedPath=>{
 									if (!llmState.followSelectedNode) ACTNodeSelect(map.id, addedPath);
-									ScrollToMapNode(addedPath);
+									ScrollToMapNode(addedPath, panelWidth);
 								}}
 								onTargetAddedNode={addedPath=>{
 									OpenLLMPanelForNode(map.id, addedPath);
 									if (!llmState.followSelectedNode) ACTNodeSelect(map.id, addedPath);
-									ScrollToMapNode(addedPath);
+									ScrollToMapNode(addedPath, panelWidth);
 								}}
 							/>
 						))}

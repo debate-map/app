@@ -14,9 +14,11 @@ type Props = {
 	apiKey: string,
 	onApiKeyChange: (key: string)=>void,
 	effectiveTargetPath: string,
+	serverStatusError: string | null,
+	onRetryServerStatus: ()=>void,
 };
 
-export const LLMPanelSettings = observer_mgl(({apiKey, onApiKeyChange, effectiveTargetPath}: Props)=>{
+export const LLMPanelSettings = observer_mgl(({apiKey, onApiKeyChange, effectiveTargetPath, serverStatusError, onRetryServerStatus}: Props)=>{
 	const llmState = store.main.llm;
 	const [showKey, setShowKey] = useState(false);
 	const [forceCustomInput, setForceCustomInput] = useState(false);
@@ -36,15 +38,25 @@ export const LLMPanelSettings = observer_mgl(({apiKey, onApiKeyChange, effective
 		<Column p={6} style={{background: liveSkin.OverlayPanelBackgroundColor().alpha(0.6).css(), borderRadius: 5, border: liveSkin.OverlayBorder(), gap: 4, flexShrink: 0}}>
 			<RowLR splitAt={splitAt}>
 				<Pre>Mode:</Pre>
-				<Select
-					displayType="button bar"
-					options={[
+				<Row style={{gap: 4}}>
+					{([
 						{name: "Direct (BYOK)", value: LLMProviderMode.direct},
 						{name: "Server (Credits)", value: LLMProviderMode.server},
-					]}
-					value={llmState.providerMode}
-					onChange={val=>RunInAction_Set(()=>llmState.providerMode = val)}
-				/>
+					] as const).map(opt=>{
+						const active = llmState.providerMode == opt.value;
+						return (
+							<Button
+								key={opt.value}
+								p="3px 9px"
+								text={opt.name}
+								style={active
+									? {fontSize: 12, fontWeight: "bold", background: "rgba(30,60,90,.88)", color: "white", border: "1px solid rgba(20,40,65,.9)"}
+									: {fontSize: 12, opacity: 0.8}}
+								onClick={()=>RunInAction_Set(()=>llmState.providerMode = opt.value)}
+							/>
+						);
+					})}
+				</Row>
 			</RowLR>
 
 			{llmState.providerMode == LLMProviderMode.server ? (
@@ -100,12 +112,23 @@ export const LLMPanelSettings = observer_mgl(({apiKey, onApiKeyChange, effective
 								<Pre>Resets:</Pre>
 								<Text>{new Date(status.resetsAtMs).toUTCString().replace(/:\d\d GMT$/, " UTC")}</Text>
 							</RowLR>
+							{serverStatusError && (
+								<Row center style={{gap: 6}}>
+									<Div style={{flex: 1, color: "rgb(153,27,27)", whiteSpace: "normal"}}>{serverStatusError}</Div>
+									<Button p="1px 7px" text="Retry" onClick={onRetryServerStatus}/>
+								</Row>
+							)}
 							{!status.configured && (
 								<Div mt={2} style={{color: "rgb(153,27,27)", whiteSpace: "normal"}}>
 									Server <b>OPENROUTER_API_KEY</b> is not set. Switch to <b>Direct (BYOK)</b> above to use your own key.
 								</Div>
 							)}
 						</>
+					) : serverStatusError ? (
+						<Row center style={{gap: 6}}>
+							<Div style={{flex: 1, color: "rgb(153,27,27)", whiteSpace: "normal"}}>Could not load server status: {serverStatusError}</Div>
+							<Button p="1px 7px" text="Retry" onClick={onRetryServerStatus}/>
+						</Row>
 					) : (
 						<Text style={{opacity: 0.78}}>Loading server status...</Text>
 					)}
