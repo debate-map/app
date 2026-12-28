@@ -110,7 +110,7 @@ async fn get_model_catalog() -> Option<HashMap<String, i32>> {
 		if let Some(cache) = guard.as_ref() {
 			let ttl = if cache.ok { CATALOG_TTL_OK } else { CATALOG_TTL_ERR };
 			if cache.fetched_at.elapsed() < ttl {
-				return cache.ok.then(|| cache.costs.clone());
+				return (!cache.costs.is_empty()).then(|| cache.costs.clone());
 			}
 		}
 	}
@@ -147,8 +147,11 @@ async fn get_model_catalog() -> Option<HashMap<String, i32>> {
 		},
 		Err(err) => {
 			warn!("Could not refresh OpenRouter model pricing catalog. @url:{} @err:{}", url, err);
-			*guard = Some(ModelCatalogCache { fetched_at: Instant::now(), ok: false, costs: HashMap::new() });
-			None
+			// keep last known good pricing while backing off retries for CATALOG_TTL_ERR
+			let stale_costs = guard.as_ref().map(|c| c.costs.clone()).unwrap_or_default();
+			let res = (!stale_costs.is_empty()).then(|| stale_costs.clone());
+			*guard = Some(ModelCatalogCache { fetched_at: Instant::now(), ok: false, costs: stale_costs });
+			res
 		},
 	}
 }
