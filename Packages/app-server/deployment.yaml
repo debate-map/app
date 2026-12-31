@@ -63,7 +63,7 @@ spec:
         - name: LLM_WEEKLY_CREDITS
           value: "100"
         - name: LLM_SERVER_MODEL_BLACKLIST
-          value: ""
+          value: "openrouter/auto*"
         - name: DB_VENDOR
           value: "postgres"
         - name: DB_ADDR

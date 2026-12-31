@@ -25,7 +25,8 @@ use crate::store::storage::get_app_state_from_gql_ctx;
 const DEFAULT_SERVER_MODEL: &str = "deepseek/deepseek-v4-flash";
 const DEFAULT_OPENROUTER_BASE_URL: &str = "https://openrouter.ai/api/v1";
 const DEFAULT_WEEKLY_CREDITS: i32 = 100;
-const DEFAULT_MAX_TOKENS: u32 = 1400;
+const DEFAULT_MAX_TOKENS: u32 = 4000;
+const DEFAULT_MODEL_BLACKLIST: &str = "openrouter/auto*";
 const MAX_MESSAGES: usize = 20;
 const MAX_TOTAL_CHARS: usize = 40_000;
 const MAX_MODEL_ID_LEN: usize = 120;
@@ -82,7 +83,7 @@ fn weekly_credits() -> i32 {
 	DEFAULT_WEEKLY_CREDITS
 }
 fn max_tokens() -> u32 {
-	env::var("LLM_MAX_TOKENS").ok().and_then(|s| s.trim().parse::<u32>().ok()).filter(|&v| (100..=8192).contains(&v)).unwrap_or(DEFAULT_MAX_TOKENS)
+	env::var("LLM_MAX_TOKENS").ok().and_then(|s| s.trim().parse::<u32>().ok()).filter(|&v| (100..=16384).contains(&v)).unwrap_or(DEFAULT_MAX_TOKENS)
 }
 
 fn matches_blacklist(model_id: &str, raw_blacklist: &str) -> bool {
@@ -90,7 +91,9 @@ fn matches_blacklist(model_id: &str, raw_blacklist: &str) -> bool {
 	raw_blacklist.split(',').map(|s| s.trim().to_ascii_lowercase()).filter(|s| !s.is_empty()).any(|pat| if let Some(prefix) = pat.strip_suffix('*') { needle.starts_with(prefix) } else { needle == pat })
 }
 fn is_model_blacklisted(model_id: &str) -> bool {
-	env::var("LLM_SERVER_MODEL_BLACKLIST").map(|raw| matches_blacklist(model_id, &raw)).unwrap_or(false)
+	// block variable-price router models by default unless LLM_SERVER_MODEL_BLACKLIST overrides it
+	let raw = env::var("LLM_SERVER_MODEL_BLACKLIST").unwrap_or_else(|_| DEFAULT_MODEL_BLACKLIST.o());
+	matches_blacklist(model_id, &raw)
 }
 
 // pricing catalog & model validation
@@ -161,7 +164,7 @@ fn resolve_model_quote(model_id: &str, catalog: Option<&HashMap<String, i32>>) -
 	if trimmed.is_empty() {
 		return Err("Model ID cannot be empty.".o());
 	}
-	if trimmed.len() > MAX_MODEL_ID_LEN || !trimmed.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'/' | b'-' | b'_' | b'.' | b':')) {
+	if trimmed.len() > MAX_MODEL_ID_LEN || !trimmed.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'/' | b'-' | b'_' | b'.' | b':' | b'~')) {
 		return Err("Invalid model ID format.".o());
 	}
 	if is_model_blacklisted(trimmed) {
@@ -176,9 +179,6 @@ fn resolve_model_quote(model_id: &str, catalog: Option<&HashMap<String, i32>>) -
 	}
 	if let Some(&(_, _, fallback_cost)) = RECOMMENDED_MODELS.iter().find(|(id, _, _)| id.eq_ignore_ascii_case(trimmed)) {
 		return Ok(fallback_cost);
-	}
-	if trimmed.eq_ignore_ascii_case(&default_server_model()) {
-		return Ok(1);
 	}
 	if catalog.is_some() {
 		return Err(format!("Model \"{trimmed}\" was not found on OpenRouter."));
@@ -302,13 +302,15 @@ fn extract_upstream_error(status: u16, body: &str) -> String {
 async fn call_openrouter(api_key: &str, model: &str, messages: &[LLMChatMessageInput]) -> Result<(String, String, Option<i32>), Error> {
 	let url = openrouter_chat_url();
 	let max_tok = max_tokens();
-	let send_once = |use_json_mode: bool| {
+	let send_once = |use_json_mode: bool, use_temp: bool| {
 		let mut body = json!({
 			"model": model,
 			"messages": messages,
-			"temperature": 0.7,
 			"max_tokens": max_tok,
 		});
+		if use_temp {
+			body["temperature"] = json!(0.7);
+		}
 		if use_json_mode {
 			body["response_format"] = json!({"type": "json_object"});
 		}
@@ -321,9 +323,25 @@ async fn call_openrouter(api_key: &str, model: &str, messages: &[LLMChatMessageI
 		}
 	};
 
-	let (mut status, mut text) = send_once(true).await?;
-	if status == 400 && (text.to_lowercase().contains("response_format") || text.to_lowercase().contains("json_object")) {
-		(status, text) = send_once(false).await?;
+	let (mut use_json_mode, mut use_temp) = (true, true);
+	let (mut status, mut text) = send_once(use_json_mode, use_temp).await?;
+	for _ in 0..2 {
+		if status != 400 {
+			break;
+		}
+		let lower = text.to_lowercase();
+		let retry_no_json = use_json_mode && (lower.contains("response_format") || lower.contains("json_object"));
+		let retry_no_temp = use_temp && lower.contains("temperature");
+		if !retry_no_json && !retry_no_temp {
+			break;
+		}
+		if retry_no_json {
+			use_json_mode = false;
+		}
+		if retry_no_temp {
+			use_temp = false;
+		}
+		(status, text) = send_once(use_json_mode, use_temp).await?;
 	}
 	if !(200..300).contains(&status) {
 		return Err(anyhow!("{}", extract_upstream_error(status, &text)));
