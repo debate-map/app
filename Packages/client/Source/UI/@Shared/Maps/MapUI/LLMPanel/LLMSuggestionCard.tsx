@@ -1,6 +1,7 @@
 import React from "react";
 import {observer_mgl} from "mobx-graphlink";
 import {Button, Column, Div, Row, Select, Text, TextArea} from "react-vcomponents";
+import {InfoButton} from "web-vcore";
 import {GetNodeColor} from "Store/db_ext/nodes.js";
 import {MakeChildOptionKey} from "Utils/LLM/LLMTreeContext.js";
 import {LLMChildSuggestion, LLMValidChildOption} from "Utils/LLM/LLMTypes.js";
@@ -38,7 +39,7 @@ export const LLMSuggestionCard = observer_mgl((props: Props)=>{
 	const showEditor = isPending || isAdding;
 
 	return (
-		<Column p={6} className="useLightText" title={suggestion.rationale || undefined} style={{
+		<Column p={6} className="useLightText" style={{
 			background: nodeColor.alpha(suggestion.status == "added" ? 0.65 : 0.85).css(),
 			color: liveSkin.NodeTextColor().css(),
 			borderRadius: 5,
@@ -64,6 +65,7 @@ export const LLMSuggestionCard = observer_mgl((props: Props)=>{
 						{currentOption?.displayName ?? `${suggestion.childType}${suggestion.polarity ? ` (${suggestion.polarity})` : ""}`}
 					</Text>
 				)}
+				{suggestion.rationale && <InfoButton text={suggestion.rationale} style={{filter: "none", opacity: 0.85}}/>}
 				<div style={{flex: 1}}/>
 				{showEditor && (
 					<>

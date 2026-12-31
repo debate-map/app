@@ -179,6 +179,6 @@ export function BuildSystemPrompt(ctx: LLMTreeContextData): string {
 		"",
 		"### Required Output Format",
 		"Return ONLY a valid JSON object (no extra prose):",
-		'{"summary":"Brief 1-sentence summary","suggestions":[{"action":"add_child","childType":"...","childGroup":"...","polarity":"supporting"|"opposing"|null,"title":"Single concise sentence","note":"Optional brief note or empty string","rationale":"1-sentence reason for the human reviewer"}]}',
+		'{"suggestions":[{"action":"add_child","childType":"...","childGroup":"...","polarity":"supporting"|"opposing"|null,"title":"Single concise sentence","note":"Optional brief note or empty string","rationale":"1-sentence reason for the human reviewer"}]}',
 	].join("\n");
 }

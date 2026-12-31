@@ -2,6 +2,7 @@ import {E} from "js-vextensions";
 import {Button, DropDown, Row, Spinner, Text} from "react-vcomponents";
 import {HSLA, RunInAction_Set} from "web-vcore";
 import {GetLLMPanelOpen, GetMapState} from "Store/main/maps/mapStates/$mapState.js";
+import {store} from "Store";
 import {DMap} from "dm_common";
 import {SLMode} from "UI/@SL/SL.js";
 import {liveSkin} from "Utils/Styles/SkinManager";
@@ -78,7 +79,7 @@ export const ActionBar_Right = observer_mgl((props: Props)=>{
 						<Button ml={3} p="3px 10px" text="-" enabled={mapState.zoomLevel > .1} onClick={()=>changeZoom((mapState.zoomLevel - .1).RoundTo(.1))}/>
 						<Button ml={3} p="3px 10px" text="+" enabled={mapState.zoomLevel < 10} onClick={()=>changeZoom((mapState.zoomLevel + .1).RoundTo(.1))}/>
 					</Row>
-					{!SLMode &&
+					{!SLMode && !store.main.internalCrawlerMode &&
 						<Button mr={5} text="LLM" title="Toggle LLM content-generation panel" style={E({height: "100%"}, llmPanelOpen && {fontWeight: "bold"})} onClick={()=>{
 							RunInAction_Set(()=>GetMapState.NN(map.id).llmPanelOpen = !llmPanelOpen);
 						}}/>}

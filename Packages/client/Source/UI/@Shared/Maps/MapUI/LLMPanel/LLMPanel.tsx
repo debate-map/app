@@ -15,7 +15,7 @@ import {DirectOpenAICompatibleProvider, GetStoredLLMApiKey} from "Utils/LLM/LLMP
 import {ParseLLMResponse} from "Utils/LLM/LLMResponseParser.js";
 import {FetchLLMServerStatus, ServerLLMProvider} from "Utils/LLM/LLMServerClient.js";
 import {BuildLLMTreeContext, BuildSystemPrompt} from "Utils/LLM/LLMTreeContext.js";
-import {HasChinaSensitiveContext, IsChineseLLMModel, LLMChatMessage, LLMChildSuggestion, LLMGenerationSet, LLMProviderMode} from "Utils/LLM/LLMTypes.js";
+import {LLMChatMessage, LLMChildSuggestion, LLMGenerationSet, LLMProviderMode} from "Utils/LLM/LLMTypes.js";
 import {liveSkin} from "Utils/Styles/SkinManager.js";
 import {zIndexes} from "Utils/UI/ZIndexes.js";
 import {LLMPanelSettings} from "./LLMPanelSettings.js";
@@ -235,11 +235,8 @@ export const LLMPanel = observer_mgl(({map}: {map: DMap})=>{
 				index: currentSession.sets.length + 1,
 				userPrompt,
 				model: response.model,
-				assistantSummary: parsed.assistantSummary,
 				suggestions: parsed.suggestions,
 				warnings: parsed.warnings,
-				rawResponse: response.content,
-				totalTokens: response.totalTokens,
 			};
 
 			RunInAction("LLMPanel.generateSuccess", ()=>{
@@ -343,7 +340,6 @@ export const LLMPanel = observer_mgl(({map}: {map: DMap})=>{
 	const quotaLabel = llmState.providerMode == LLMProviderMode.server && serverStatus
 		? `${serverStatus.signedIn ? `${serverStatus.creditsRemaining} cr left` : `${serverStatus.weeklyCredits} cr/wk`}${serverCost != null ? ` · ${serverCost} cr/call` : ""}`
 		: null;
-	const showChinaSensitivityNote = activeModel.length > 0 && IsChineseLLMModel(activeModel) && HasChinaSensitiveContext(treeContext);
 
 	return (
 		<Column style={{
@@ -351,6 +347,7 @@ export const LLMPanel = observer_mgl(({map}: {map: DMap})=>{
 			right: 0,
 			top: 0,
 			width: panelWidth,
+			maxWidth: "100%",
 			maxHeight: "calc(100% - 8px)",
 			overflow: "hidden",
 			boxSizing: "border-box",
@@ -396,9 +393,9 @@ export const LLMPanel = observer_mgl(({map}: {map: DMap})=>{
 				) : (
 					<Text style={{flex: 1, fontSize: 12, opacity: 0.78}}>Click any node to target it</Text>
 				)}
-				{showChinaSensitivityNote && (
+				{activeModel && (
 					<InfoButton
-						text={`The active model (${activeModel}) is from a Chinese AI provider and may refuse or restrict answers on topics related to China, Taiwan, or related political subjects. If suggestions look limited, switch to a non-Chinese model (e.g. GPT-OSS 120B, Gemini, or Claude) in Settings.`}
+						text={`Active model: ${activeModel}. Different LLM providers and models reflect their own alignment, biases, and content restrictions. For contested or sensitive topics, consider switching models or comparing perspectives across providers (for example, using a non-Chinese model on China/Taiwan topics).`}
 					/>
 				)}
 				{hasSets && (
@@ -565,6 +562,7 @@ export const LLMPanel = observer_mgl(({map}: {map: DMap})=>{
 					<Row center style={{gap: 5, paddingTop: 4, borderTop: liveSkin.OverlayBorder(), flexShrink: 0}}>
 						<TextArea
 							instant={true}
+							enabled={!session.isGenerating}
 							rows={1}
 							placeholder="Refine suggestions (e.g. shorter, empirical)..."
 							style={{flex: 1, minHeight: 30, maxHeight: 90, resize: "vertical", fontSize: 12, lineHeight: 1.35, background: "rgba(255,255,255,.95)", borderRadius: 4}}
@@ -586,7 +584,10 @@ export const LLMPanel = observer_mgl(({map}: {map: DMap})=>{
 								onClick={()=>runGeneration(true)}
 							/>
 						) : (
-							<Button p="4px 9px" text="Cancel" style={{fontSize: 12, fontWeight: "bold"}} onClick={cancelCurrentGeneration}/>
+							<>
+								<Text style={{fontSize: 11.5, opacity: 0.8}}>Generating...</Text>
+								<Button p="4px 9px" text="Cancel" style={{fontSize: 12, fontWeight: "bold"}} onClick={cancelCurrentGeneration}/>
+							</>
 						)}
 					</Row>
 				</Column>

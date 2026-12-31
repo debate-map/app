@@ -2,7 +2,6 @@ import {ChildGroup, NodeType, Polarity} from "dm_common";
 import {LLMChildSuggestion, LLMValidChildOption} from "./LLMTypes.js";
 
 export type ParsedLLMSuggestions = {
-	assistantSummary: string,
 	suggestions: LLMChildSuggestion[],
 	warnings: string[],
 };
@@ -82,11 +81,6 @@ export function ParseLLMResponse(rawContent: string, validOptions: LLMValidChild
 		throw new Error(`Could not parse JSON from LLM response: ${ex?.message ?? String(ex)}`);
 	}
 
-	const assistantSummary = typeof parsed?.summary == "string"
-		? parsed.summary.trim()
-		: typeof parsed?.message == "string"
-			? parsed.message.trim()
-			: "";
 	const rawList: any[] = Array.isArray(parsed)
 		? parsed
 		: parsed?.suggestions ?? parsed?.children ?? parsed?.nodes ?? parsed?.items ?? [];
@@ -130,5 +124,5 @@ export function ParseLLMResponse(rawContent: string, validOptions: LLMValidChild
 	const warnings = adjustedCount > 0
 		? [`Normalized ${adjustedCount} suggestion(s) to match valid child types for this node.`]
 		: [];
-	return {assistantSummary, suggestions, warnings};
+	return {suggestions, warnings};
 }

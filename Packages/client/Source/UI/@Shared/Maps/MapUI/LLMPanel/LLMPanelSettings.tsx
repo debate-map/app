@@ -38,25 +38,21 @@ export const LLMPanelSettings = observer_mgl(({apiKey, onApiKeyChange, effective
 		<Column p={6} style={{background: liveSkin.OverlayPanelBackgroundColor().alpha(0.6).css(), borderRadius: 5, border: liveSkin.OverlayBorder(), gap: 4, flexShrink: 0}}>
 			<RowLR splitAt={splitAt}>
 				<Pre>Mode:</Pre>
-				<Row style={{gap: 4}}>
-					{([
+				<Select
+					displayType="button bar"
+					options={[
 						{name: "Direct (BYOK)", value: LLMProviderMode.direct},
 						{name: "Server (Credits)", value: LLMProviderMode.server},
-					] as const).map(opt=>{
-						const active = llmState.providerMode == opt.value;
-						return (
-							<Button
-								key={opt.value}
-								p="3px 9px"
-								text={opt.name}
-								style={active
-									? {fontSize: 12, fontWeight: "bold", background: "rgba(30,60,90,.88)", color: "white", border: "1px solid rgba(20,40,65,.9)"}
-									: {fontSize: 12, opacity: 0.8}}
-								onClick={()=>RunInAction_Set(()=>llmState.providerMode = opt.value)}
-							/>
-						);
-					})}
-				</Row>
+					]}
+					childStyle={index=>{
+						const active = (index == 0 ? LLMProviderMode.direct : LLMProviderMode.server) == llmState.providerMode;
+						return active
+							? {background: "rgba(30,60,90,.88)", color: "white", fontWeight: "bold", padding: "3px 9px", fontSize: 12}
+							: {padding: "3px 9px", fontSize: 12, opacity: 0.8};
+					}}
+					value={llmState.providerMode}
+					onChange={val=>RunInAction_Set(()=>llmState.providerMode = val)}
+				/>
 			</RowLR>
 
 			{llmState.providerMode == LLMProviderMode.server ? (
@@ -64,7 +60,7 @@ export const LLMPanelSettings = observer_mgl(({apiKey, onApiKeyChange, effective
 					{status ? (
 						<>
 							<RowLR splitAt={splitAt}>
-								<TextPlus info="Recommended low-cost models are listed first. You can also enter any non-blacklisted OpenRouter model ID via Custom model; pricier models use more weekly credits per call.">Model:</TextPlus>
+								<TextPlus info="Recommended low-cost models are listed first, or pick Custom model for any allowed OpenRouter ID (pricier models use more weekly credits). Different models carry different provider biases and content restrictions, so switching models can help on contested or sensitive topics (e.g. a non-Chinese model for China/Taiwan topics).">Model:</TextPlus>
 								<Select
 									style={{flex: 1, minWidth: 0}}
 									options={[

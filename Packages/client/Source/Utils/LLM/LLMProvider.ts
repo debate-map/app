@@ -61,8 +61,9 @@ export class DirectOpenAICompatibleProvider implements LLMProvider {
 			headers["X-Title"] = "Debate Map";
 		}
 
-		const runRequest = async(useJsonMode: boolean)=>{
-			const body: Record<string, unknown> = {model: req.model.trim(), messages: req.messages, temperature: 0.7};
+		const runRequest = async(useJsonMode: boolean, useTemp: boolean)=>{
+			const body: Record<string, unknown> = {model: req.model.trim(), messages: req.messages};
+			if (useTemp) body.temperature = 0.7;
 			if (useJsonMode) body.response_format = {type: "json_object"};
 			let res: Response;
 			try {
@@ -74,9 +75,15 @@ export class DirectOpenAICompatibleProvider implements LLMProvider {
 			return {res, text: await res.text()};
 		};
 
-		let {res, text} = await runRequest(true);
-		if (res.status == 400 && /response_format|json_object/i.test(text)) {
-			({res, text} = await runRequest(false));
+		let useJsonMode = true, useTemp = true;
+		let {res, text} = await runRequest(useJsonMode, useTemp);
+		for (let i = 0; i < 2 && res.status == 400; i++) {
+			const retryNoJson = useJsonMode && /response_format|json_object/i.test(text);
+			const retryNoTemp = useTemp && /temperature/i.test(text);
+			if (!retryNoJson && !retryNoTemp) break;
+			if (retryNoJson) useJsonMode = false;
+			if (retryNoTemp) useTemp = false;
+			({res, text} = await runRequest(useJsonMode, useTemp));
 		}
 		if (!res.ok) throw new Error(ExtractErrorMessage(res.status, text));
 

@@ -148,7 +148,7 @@ export const MapUIWrapper = observer_mgl((props: MapUIWrapper_Props)=>{
 				>
 					{playback?.timeline != null && timeTrackerVisible && <TimeTrackerUI map={map}/>}
 					<MapUI {...{mapID, map, mapState, mapView, rootNode}} graphInfo={graph_main}/>
-					{!withinPage && !SLMode && llmPanelOpen && <LLMPanel map={map}/>}
+					{!withinPage && !SLMode && !store.main.internalCrawlerMode && llmPanelOpen && <LLMPanel map={map}/>}
 					{playback?.timeline && uiState.layoutHelperMap_load && <>
 						<TimelineEffectApplier_Smooth {...{map, mapState}} mainGraph={graph_main} layoutHelperGraph={graph_forLayoutHelper}/>
 						<div

@@ -86,11 +86,8 @@ export type LLMGenerationSet = {
 	index: number,
 	userPrompt: string,
 	model: string,
-	assistantSummary: string,
 	suggestions: LLMChildSuggestion[],
 	warnings: string[],
-	rawResponse: string,
-	totalTokens?: number,
 };
 
 export type LLMSession = {
@@ -170,17 +167,4 @@ export type LLMGenerateResponse = {
 export interface LLMProvider {
 	readonly mode: LLMProviderMode;
 	generate(req: LLMGenerateRequest): Promise<LLMGenerateResponse>;
-}
-
-const CHINESE_MODEL_RE = /(?:^|\/)(?:deepseek|qwen|z-ai|zhipu|glm-|moonshotai|kimi|minimax|baichuan|01-ai|yi-|stepfun|bytedance|doubao|baidu|ernie|tencent|hunyuan)/i;
-const CHINA_SENSITIVE_TOPIC_RE = /\b(?:taiwan|taiwanese|taipei|tiananmen|tibet|tibetan|dalai lama|xinjiang|uyghur|uighur|hong kong|falun gong|xi jinping|ccp|chinese communist party|prc|china|chinese government|beijing|south china sea|cultural revolution|great leap forward)\b/i;
-
-export function IsChineseLLMModel(modelID: string): boolean {
-	return CHINESE_MODEL_RE.test(modelID.trim());
-}
-
-export function HasChinaSensitiveContext(ctx: LLMTreeContextData | null): boolean {
-	if (!ctx) return false;
-	const texts = [ctx.targetNode.title, ctx.targetNode.note ?? "", ...ctx.ancestors.map(a=>a.title)];
-	return texts.some(t=>CHINA_SENSITIVE_TOPIC_RE.test(t));
 }
