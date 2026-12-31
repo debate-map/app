@@ -23,6 +23,9 @@ export const GetMap_List_SelectedNode_OpenPanel = CreateAccessor({ctx: 1}, funct
 export const GetTimelinePanelOpen = CreateAccessor({ctx: 1}, function(mapID: string): boolean {
 	return this.store.main.maps.mapStates.get(mapID)?.timelinePanelOpen ?? false;
 });
+export const GetLLMPanelOpen = CreateAccessor({ctx: 1}, function(mapID: string): boolean {
+	return this.store.main.maps.mapStates.get(mapID)?.llmPanelOpen ?? false;
+});
 export const GetTimelineInEditMode = CreateAccessor({ctx: 1}, function(mapID: string) {
 	return this.store.main.maps.mapStates.get(mapID)?.timelineEditMode;
 });

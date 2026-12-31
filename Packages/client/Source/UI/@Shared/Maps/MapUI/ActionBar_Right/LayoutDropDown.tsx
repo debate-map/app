@@ -32,7 +32,7 @@ const ratingPreviewOptions = [
 	{name: "Chart", value: "chart"},
 ];
 
-export const LayoutDropDown = observer_mgl(({map}: {map: DMap})=>{
+export const LayoutDropDown = observer_mgl(({map, dropDownRef, onShow}: {map: DMap, dropDownRef?: React.RefObject<DropDown|null>, onShow?: ()=>void})=>{
 	const uiState = store.main.maps;
 	const mapState = GetMapState.NN(map.id);
 	const {showChangesSince_type} = mapState;
@@ -42,7 +42,7 @@ export const LayoutDropDown = observer_mgl(({map}: {map: DMap})=>{
 	const splitAt = 210;
 
 	return (
-		<DropDown>
+		<DropDown ref={dropDownRef} onShow={onShow}>
 			<DropDownTrigger><Button_Final text="Layout" style={{height: "100%"}}/></DropDownTrigger>
 			<DropDownContent style={{zIndex: zIndexes.dropdown, position: "fixed", right: 0, width: uiState.nodeStyleRules.length ? 700 : 550, borderRadius: "0 0 0 5px"}}><Column>
 				<RowLR splitAt={splitAt}>

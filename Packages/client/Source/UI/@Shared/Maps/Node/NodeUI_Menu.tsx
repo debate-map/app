@@ -18,6 +18,7 @@ import {MI_ImportSubtree} from "./NodeUI_Menu/MI_ImportSubtree.js";
 import {MI_MoveUpOrDown} from "./NodeUI_Menu/MI_MoveUpOrDown.js";
 import {MI_Paste_Old} from "./NodeUI_Menu/MI_Paste_Old.js";
 import {MI_CloneSubtree} from "./NodeUI_Menu/MI_CloneSubtree.js";
+import {OpenLLMPanelForNode} from "../MapUI/LLMPanel/LLMPanel.js";
 import {SLMode, SLMode_SFI} from "../../../@SL/SL.js";
 import {observer_mgl} from "mobx-graphlink";
 
@@ -116,6 +117,12 @@ export const NodeUI_Menu = observer_mgl((props: Props)=>{
 				<VMenuItem text={`Add structured child (re. relevance)`} childLayout={childLayout_forStructuredHeaders} enabled={false} style={headerStyle}>{addChildItems_structured_relevance}</VMenuItem>}
 			{addChildItems_freeform.length > 0 &&
 				<VMenuItem text={`Add freeform child`} enabled={false} style={headerStyle}>{addChildItems_freeform}</VMenuItem>}
+			{map != null && !SLMode && !SLMode_SFI &&
+				<VMenuItem text="Generate children (LLM)..." style={liveSkin.Style_VMenuItem()}
+					onClick={e=>{
+						if (e.button != 0) return;
+						OpenLLMPanelForNode(map.id, path);
+					}}/>}
 			{map != null &&
 				<VMenuItem text={<span>Cut <span style={{fontSize: 10, opacity: 0.7}}>(for moving node elsewhere)</span></span> as any}
 					enabled={ForCut_GetError(userID, node) == null} title={ForCut_GetError(userID, node)}
